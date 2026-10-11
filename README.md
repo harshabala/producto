@@ -51,6 +51,8 @@ npm run dev
 
 4. Open [http://localhost:3000](http://localhost:3000)
 
+Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck` (`tsc --noEmit`). There is no automated test suite yet.
+
 ## Environment Variables
 
 ```env
@@ -70,6 +72,8 @@ TOKEN_STORE_SECRET=replace-with-long-random-secret
 # Optional override (default: <project>/.producto/auth-store.enc)
 TOKEN_STORE_PATH=
 ```
+
+LLM provider settings (provider, model, API key, base URL) are supplied per request from the app UI (`llm` object in `app/api/chat/plan/route.ts`), not from `.env`.
 
 ## Provider Connection Notes
 
@@ -114,3 +118,7 @@ TOKEN_STORE_PATH=
 3. Add provider sync reconciliation jobs and webhook/delta processing.
 4. Expand iCloud calendar discovery/picker flow across full CalDAV principal/home traversal.
 5. Add richer recurrence semantics and timezone normalization for edge cases.
+
+## License
+
+No license file is included; all rights reserved by the owner unless stated otherwise.
