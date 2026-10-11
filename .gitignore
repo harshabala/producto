@@ -21,3 +21,10 @@ xcuserdata/
 __pycache__/
 .venv/
 *.log
+*.xcuserstate
+*.tsbuildinfo
+.claude/launch.json
+.superpowers/
+data/app-state.json
+data/app-state.json.lock
+storage/logs/
