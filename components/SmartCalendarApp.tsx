@@ -286,7 +286,6 @@ export function SmartCalendarApp() {
     }
 
     void refreshProviderStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -310,7 +309,6 @@ export function SmartCalendarApp() {
         setProviderCalendars((current) => ({ ...current, [provider]: [] }));
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providerConnectionKey]);
 
   useEffect(() => {

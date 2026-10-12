@@ -1,5 +1,5 @@
 import { getValidOutlookAccessToken } from "@/lib/auth/outlookAuth";
-import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule, Weekday } from "@/lib/types";
+import type { CalendarEvent, EventDraft, ProviderCalendar, Weekday } from "@/lib/types";
 
 type GraphDateTime = {
   dateTime: string;
