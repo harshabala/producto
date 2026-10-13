@@ -1,4 +1,6 @@
 import { getICloudCredentials, type ICloudCredentials } from "@/lib/auth/providerStore";
+import { fetchWithTimeout } from "@/lib/security/http";
+import { assertSafeOutboundUrl, icloudUrlPolicy } from "@/lib/security/netGuard";
 import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule, Weekday } from "@/lib/types";
 
 const WEEKDAY_TO_RRULE_DAY: Record<Weekday, string> = {
@@ -20,6 +22,12 @@ const INDEX_TO_WEEKDAY: Record<number, Weekday> = {
   5: "friday",
   6: "saturday"
 };
+
+/** Every CalDAV request (which carries Basic credentials) passes the SSRF/host allowlist first. */
+async function icloudFetch(url: string, init: RequestInit): Promise<Response> {
+  await assertSafeOutboundUrl(url, icloudUrlPolicy());
+  return fetchWithTimeout(url, init, 20_000);
+}
 
 function ensureTrailingSlash(value: string): string {
   return value.endsWith("/") ? value : `${value}/`;
@@ -49,6 +57,7 @@ function formatDateOnly(date: Date): string {
 
 function escapeIcsText(value: string): string {
   return value
+    .replace(/\r\n?/g, "\n")
     .replace(/\\/g, "\\\\")
     .replace(/\n/g, "\\n")
     .replace(/,/g, "\\,")
@@ -83,7 +92,7 @@ function buildIcsRRule(recurrence: RecurrenceRule, startISO: string): string {
   return `RRULE:${parts.join(";")}`;
 }
 
-function buildIcsEvent(eventId: string, draft: EventDraft): string {
+export function buildIcsEvent(eventId: string, draft: EventDraft): string {
   const now = formatCaldavDate(new Date());
   const start = new Date(draft.startISO);
   const end = new Date(draft.endISO);
@@ -353,7 +362,7 @@ export async function verifyICloudCredentials(credentials: ICloudCredentials): P
     "</d:propfind>"
   ].join("\n");
 
-  const response = await fetch(url, {
+  const response = await icloudFetch(url, {
     method: "PROPFIND",
     headers: {
       Authorization: buildBasicAuthHeader(credentials.appleId, credentials.appPassword),
@@ -383,7 +392,7 @@ export async function listICloudCalendars(): Promise<ProviderCalendar[]> {
   ].join("\n");
 
   try {
-    const response = await fetch(rootUrl, {
+    const response = await icloudFetch(rootUrl, {
       method: "PROPFIND",
       headers: {
         Authorization: buildBasicAuthHeader(credentials.appleId, credentials.appPassword),
@@ -462,7 +471,7 @@ export async function listICloudEvents(
     "</c:calendar-query>"
   ].join("\n");
 
-  const response = await fetch(url, {
+  const response = await icloudFetch(url, {
     method: "REPORT",
     headers: {
       Authorization: buildBasicAuthHeader(credentials.appleId, credentials.appPassword),
@@ -498,7 +507,7 @@ export async function createICloudEvents(drafts: EventDraft[], calendarUrl?: str
     const objectUrl = `${baseUrl}${id}.ics`;
     const icsPayload = buildIcsEvent(id, draft);
 
-    const response = await fetch(objectUrl, {
+    const response = await icloudFetch(objectUrl, {
       method: "PUT",
       headers: {
         Authorization: authHeader,

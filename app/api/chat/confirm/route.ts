@@ -3,22 +3,34 @@ import { z } from "zod";
 import { createEventsFromDrafts, getEventsForProviders } from "@/lib/calendar/connectors";
 import { conflictKey, findDraftConflicts, occurrenceKey, toProviderScopedOccurrences } from "@/lib/scheduling/conflicts";
 import { expandRecurringDrafts } from "@/lib/scheduling/recurrence";
-import { getPlan } from "@/lib/store/runtimeStore";
+import { log, errorInfo } from "@/lib/log";
+import { errorResponse, guard, parseBody } from "@/lib/security/http";
+import { MAX_JSON_BODY, providerEnum } from "@/lib/security/schemas";
+import { claimPlan, deletePlan, getPlan, releasePlan } from "@/lib/store/runtimeStore";
 
 const requestSchema = z.object({
-  planId: z.string().min(1),
-  providers: z.array(z.enum(["google", "outlook", "icloud"])).min(1),
+  planId: z.string().uuid(),
+  /** Explicit user confirmation is mandatory: nothing is ever created without it. */
+  confirmed: z.literal(true),
+  providers: z.array(providerEnum).min(1).max(3),
   conflictStrategy: z.enum(["abort", "skip", "force"]).default("abort")
 });
 
 export async function POST(request: Request) {
+  let claimedId: string | null = null;
   try {
-    const body = requestSchema.parse(await request.json());
-    const plan = getPlan(body.planId);
+    guard(request, { name: "confirm", limit: 10 });
+    const body = await parseBody(request, requestSchema, MAX_JSON_BODY);
 
-    if (!plan) {
+    if (!getPlan(body.planId)) {
       return NextResponse.json({ error: "Plan not found or expired" }, { status: 404 });
     }
+    // Single-use claim: a replayed or concurrent confirm cannot create duplicate events.
+    const plan = claimPlan(body.planId);
+    if (!plan) {
+      return NextResponse.json({ error: "Plan is already being confirmed or was already used" }, { status: 409 });
+    }
+    claimedId = plan.id;
 
     const expandedDrafts = expandRecurringDrafts(plan.drafts, { maxOccurrencesPerDraft: 120 });
     const providerScoped = toProviderScopedOccurrences(expandedDrafts, body.providers);
@@ -28,6 +40,7 @@ export async function POST(request: Request) {
     const conflictCount = conflicts.length;
 
     if (conflictCount > 0 && body.conflictStrategy === "abort") {
+      releasePlan(plan.id);
       return NextResponse.json(
         {
           error: `Detected ${conflictCount} scheduling conflict(s).`,
@@ -58,6 +71,7 @@ export async function POST(request: Request) {
       : plan.drafts;
 
     if (!draftsToCreate.length) {
+      deletePlan(plan.id);
       return NextResponse.json({
         created: 0,
         summary: "All proposed occurrences conflicted with existing events. Nothing was created.",
@@ -66,6 +80,9 @@ export async function POST(request: Request) {
     }
 
     const events = await createEventsFromDrafts(draftsToCreate, body.providers);
+    deletePlan(plan.id);
+    claimedId = null;
+    log.info("plan confirmed", { planId: plan.id, created: events.length, providers: body.providers });
 
     const skipped = useExpandedDraftsForCreate ? providerScoped.length - draftsToCreate.length : 0;
     const conflictNote =
@@ -82,7 +99,9 @@ export async function POST(request: Request) {
       conflicts
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to confirm plan";
-    return NextResponse.json({ error: message }, { status: 400 });
+    // Partial creation may have happened: keep the plan consumed only if events were created; otherwise allow retry.
+    if (claimedId) releasePlan(claimedId);
+    log.warn("confirm failed", errorInfo(error));
+    return errorResponse(error, "Failed to create events. Check the provider connection and try again.");
   }
 }

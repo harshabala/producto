@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/security/http";
 import { getValidGoogleAccessToken } from "@/lib/auth/googleAuth";
 import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule, Weekday } from "@/lib/types";
 
@@ -124,7 +125,7 @@ export async function listGoogleCalendars(): Promise<ProviderCalendar[]> {
   url.searchParams.set("showHidden", "false");
   url.searchParams.set("maxResults", "250");
 
-  const response = await fetch(url.toString(), {
+  const response = await fetchWithTimeout(url.toString(), {
     headers: {
       Authorization: `Bearer ${accessToken}`
     }
@@ -174,7 +175,7 @@ export async function listGoogleEvents(
   url.searchParams.set("timeMin", input.timeMinISO);
   url.searchParams.set("timeMax", input.timeMaxISO);
 
-  const response = await fetch(url.toString(), {
+  const response = await fetchWithTimeout(url.toString(), {
     headers: {
       Authorization: `Bearer ${accessToken}`
     }
@@ -218,7 +219,7 @@ export async function createGoogleEvents(drafts: EventDraft[], calendarId = "pri
       body.recurrence = [buildGoogleRRule(draft.recurrence, draft.startISO)];
     }
 
-    const response = await fetch(googleEventsEndpoint(calendarId), {
+    const response = await fetchWithTimeout(googleEventsEndpoint(calendarId), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

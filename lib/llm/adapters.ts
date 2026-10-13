@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from "@/lib/security/http";
+import { assertSafeOutboundUrl, llmUrlPolicy } from "@/lib/security/netGuard";
 import type { ChatMessage, LLMConfig, LLMProviderKind } from "@/lib/types";
 
 type LLMAdapter = {
@@ -5,6 +7,25 @@ type LLMAdapter = {
   chat: (messages: ChatMessage[], config: LLMConfig) => Promise<string>;
   vision?: (prompt: string, imageBase64: string, config: LLMConfig) => Promise<string>;
 };
+
+/** Validates a user-supplied LLM endpoint (SSRF guard). A server-configured OLLAMA_BASE_URL is trusted. */
+export async function checkLlmEndpoint(endpoint: string): Promise<void> {
+  const trusted = process.env.OLLAMA_BASE_URL;
+  if (trusted) {
+    try {
+      if (new URL(endpoint).origin === new URL(trusted).origin) return;
+    } catch {
+      /* fall through to normal validation */
+    }
+  }
+  await assertSafeOutboundUrl(endpoint, llmUrlPolicy());
+}
+
+function defaultOllamaBase(config: LLMConfig): string {
+  return trimTrailingSlash(config.ollamaBaseUrl ?? process.env.OLLAMA_BASE_URL ?? "http://localhost:11434");
+}
+
+const LLM_TIMEOUT_MS = 60_000;
 
 function trimTrailingSlash(value: string): string {
   return value.replace(/\/+$/, "");
@@ -21,7 +42,8 @@ async function openAIChat(messages: ChatMessage[], config: LLMConfig): Promise<s
   const base = trimTrailingSlash(config.baseUrl ?? "https://api.openai.com/v1");
   const endpoint = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
 
-  const response = await fetch(endpoint, {
+  await checkLlmEndpoint(endpoint);
+  const response = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -32,7 +54,7 @@ async function openAIChat(messages: ChatMessage[], config: LLMConfig): Promise<s
       messages,
       temperature: 0.1
     })
-  });
+  }, LLM_TIMEOUT_MS);
 
   if (!response.ok) {
     throw new Error(`OpenAI chat request failed with status ${response.status}`);
@@ -71,7 +93,8 @@ async function openAIVision(prompt: string, imageBase64: string, config: LLMConf
   const base = trimTrailingSlash(config.baseUrl ?? "https://api.openai.com/v1");
   const endpoint = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
 
-  const response = await fetch(endpoint, {
+  await checkLlmEndpoint(endpoint);
+  const response = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -95,7 +118,7 @@ async function openAIVision(prompt: string, imageBase64: string, config: LLMConf
         }
       ]
     })
-  });
+  }, LLM_TIMEOUT_MS);
 
   if (!response.ok) {
     throw new Error(`OpenAI vision request failed with status ${response.status}`);
@@ -139,13 +162,15 @@ async function geminiChat(messages: ChatMessage[], config: LLMConfig): Promise<s
     throw new Error("Missing API key for Gemini provider");
   }
 
-  const model = config.model ?? "gemini-2.0-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${config.apiKey}`;
+  const model = encodeURIComponent(config.model ?? "gemini-2.0-flash");
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-  const response = await fetch(endpoint, {
+  await checkLlmEndpoint(endpoint);
+  const response = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      "x-goog-api-key": config.apiKey
     },
     body: JSON.stringify({
       contents: messages.map((message) => ({
@@ -153,7 +178,7 @@ async function geminiChat(messages: ChatMessage[], config: LLMConfig): Promise<s
         parts: [{ text: message.content }]
       }))
     })
-  });
+  }, LLM_TIMEOUT_MS);
 
   if (!response.ok) {
     throw new Error(`Gemini chat request failed with status ${response.status}`);
@@ -168,13 +193,15 @@ async function geminiVision(prompt: string, imageBase64: string, config: LLMConf
     throw new Error("Missing API key for Gemini vision request");
   }
 
-  const model = config.model ?? "gemini-2.0-flash";
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${config.apiKey}`;
+  const model = encodeURIComponent(config.model ?? "gemini-2.0-flash");
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
-  const response = await fetch(endpoint, {
+  await checkLlmEndpoint(endpoint);
+  const response = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      "x-goog-api-key": config.apiKey
     },
     body: JSON.stringify({
       contents: [
@@ -192,7 +219,7 @@ async function geminiVision(prompt: string, imageBase64: string, config: LLMConf
         }
       ]
     })
-  });
+  }, LLM_TIMEOUT_MS);
 
   if (!response.ok) {
     throw new Error(`Gemini vision request failed with status ${response.status}`);
@@ -203,9 +230,10 @@ async function geminiVision(prompt: string, imageBase64: string, config: LLMConf
 }
 
 async function ollamaChat(messages: ChatMessage[], config: LLMConfig): Promise<string> {
-  const endpoint = `${trimTrailingSlash(config.ollamaBaseUrl ?? "http://localhost:11434")}/api/chat`;
+  const endpoint = `${defaultOllamaBase(config)}/api/chat`;
 
-  const response = await fetch(endpoint, {
+  await checkLlmEndpoint(endpoint);
+  const response = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -215,7 +243,7 @@ async function ollamaChat(messages: ChatMessage[], config: LLMConfig): Promise<s
       stream: false,
       messages
     })
-  });
+  }, LLM_TIMEOUT_MS);
 
   if (!response.ok) {
     throw new Error(`Ollama chat request failed with status ${response.status}`);
@@ -234,9 +262,10 @@ async function ollamaChat(messages: ChatMessage[], config: LLMConfig): Promise<s
 }
 
 async function ollamaVision(prompt: string, imageBase64: string, config: LLMConfig): Promise<string> {
-  const endpoint = `${trimTrailingSlash(config.ollamaBaseUrl ?? "http://localhost:11434")}/api/chat`;
+  const endpoint = `${defaultOllamaBase(config)}/api/chat`;
 
-  const response = await fetch(endpoint, {
+  await checkLlmEndpoint(endpoint);
+  const response = await fetchWithTimeout(endpoint, {
     method: "POST",
     headers: {
       "Content-Type": "application/json"
@@ -252,7 +281,7 @@ async function ollamaVision(prompt: string, imageBase64: string, config: LLMConf
         }
       ]
     })
-  });
+  }, LLM_TIMEOUT_MS);
 
   if (!response.ok) {
     throw new Error(`Ollama vision request failed with status ${response.status}`);

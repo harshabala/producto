@@ -51,29 +51,19 @@ npm run dev
 
 4. Open [http://localhost:3000](http://localhost:3000)
 
-Other scripts: `npm run build`, `npm start`, `npm run lint`, `npm run typecheck` (`tsc --noEmit`). There is no automated test suite yet.
+Scripts: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:coverage`, `npm run build`, `npm start`, `npm run smoke` (end-to-end smoke against a production build, no provider credentials needed), `npm run audit`, `npm run check` (lint + typecheck + tests). Node 22 (`.nvmrc`; engines `>=20.9`).
 
-## Environment Variables
+## Configuration
 
-```env
-APP_BASE_URL=http://localhost:3000
+All variables are documented in `.env.example`. Startup validates them (`instrumentation.ts`, `lib/env.ts`) and `GET /api/health` reports configuration status. In production the server refuses to start without a 32+ character `TOKEN_STORE_SECRET`, an `APP_ACCESS_TOKEN` (HTTP Basic password, or `ALLOW_UNAUTHENTICATED=true` behind your own authenticating proxy) and an `APP_BASE_URL`.
 
-GOOGLE_CLIENT_ID=
-GOOGLE_CLIENT_SECRET=
-GOOGLE_REDIRECT_URI=http://localhost:3000/api/auth/google/callback
+LLM provider settings (provider, model, API key, base URL) are supplied per request from the app UI, not from `.env`. The key is kept in the browser (localStorage) and sent to this server only to call the chosen provider; see [PRIVACY.md](PRIVACY.md).
 
-OUTLOOK_CLIENT_ID=
-OUTLOOK_CLIENT_SECRET=
-OUTLOOK_REDIRECT_URI=http://localhost:3000/api/auth/outlook/callback
+## Safety model
 
-# Required for secure at-rest token encryption in production.
-TOKEN_STORE_SECRET=replace-with-long-random-secret
+Planning never writes to a calendar. `POST /api/chat/plan` and `POST /api/image/ingest` only return a proposed plan; events are created solely by `POST /api/chat/confirm`, which requires `confirmed: true`, is single use per plan and re-checks conflicts. See [SECURITY.md](SECURITY.md).
 
-# Optional override (default: <project>/.producto/auth-store.enc)
-TOKEN_STORE_PATH=
-```
-
-LLM provider settings (provider, model, API key, base URL) are supplied per request from the app UI (`llm` object in `app/api/chat/plan/route.ts`), not from `.env`.
+Deployment: [docs/DEPLOY.md](docs/DEPLOY.md). Operations: [docs/RUNBOOK.md](docs/RUNBOOK.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Production readiness scorecard: [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md).
 
 ## Provider Connection Notes
 
@@ -86,6 +76,7 @@ LLM provider settings (provider, model, API key, base URL) are supplied per requ
 
 ## API Surface
 
+- `GET /api/health` (unauthenticated liveness and config status)
 - `GET /api/auth/status`
 - `GET /api/auth/google/start`, `GET /api/auth/google/callback`
 - `GET /api/auth/outlook/start`, `GET /api/auth/outlook/callback`
@@ -111,13 +102,11 @@ LLM provider settings (provider, model, API key, base URL) are supplied per requ
 - `lib/scheduling/conflicts.ts` - overlap conflict detection.
 - `app/api/chat/confirm/route.ts` - recurrence + conflict strategy + creation orchestration.
 
-## Production Hardening (Next)
+## Known limitations
 
-1. Add authenticated users and user-scoped encrypted key management (KMS/HSM-backed).
-2. Move from single local encrypted store to tenant/user partitioned persistent storage.
-3. Add provider sync reconciliation jobs and webhook/delta processing.
-4. Expand iCloud calendar discovery/picker flow across full CalDAV principal/home traversal.
-5. Add richer recurrence semantics and timezone normalization for edge cases.
+- Single tenant: one encrypted store shared by everyone who holds the access token. No per-user accounts, no Supabase or SQL database (so no migrations or row-level security exist to review).
+- Rate limits, OAuth state and pending plans are in memory: run a single instance or sticky sessions.
+- Outlook tokens cannot be revoked programmatically; disconnect removes them locally (see SECURITY.md).
 
 ## License
 

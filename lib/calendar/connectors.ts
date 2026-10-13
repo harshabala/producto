@@ -8,6 +8,7 @@ import {
 import { createGoogleEvents, listGoogleCalendars, listGoogleEvents } from "@/lib/calendar/providers/google";
 import { createICloudEvents, listICloudCalendars, listICloudEvents } from "@/lib/calendar/providers/icloud";
 import { createOutlookEvents, listOutlookCalendars, listOutlookEvents } from "@/lib/calendar/providers/outlook";
+import { UserError } from "@/lib/security/http";
 import { PROVIDER_LABELS } from "@/lib/constants";
 import { appendEvents, listEvents } from "@/lib/store/runtimeStore";
 import type { CalendarEvent, CalendarProvider, EventDraft, ProviderCalendar } from "@/lib/types";
@@ -128,7 +129,7 @@ export async function getCalendarsForProvider(provider: CalendarProvider): Promi
   selectedCalendarId?: string;
 }> {
   if (!isProviderConnected(provider)) {
-    throw new Error(`${calendarProviderLabels[provider]} is not connected.`);
+    throw new UserError(`${calendarProviderLabels[provider]} is not connected.`);
   }
 
   const calendars = await listProviderCalendars(provider);
@@ -184,7 +185,7 @@ export async function createEventsFromDrafts(
     }
 
     if (!isProviderConnected(provider)) {
-      throw new Error(`${calendarProviderLabels[provider]} is not connected. Connect it before creating events.`);
+      throw new UserError(`${calendarProviderLabels[provider]} is not connected. Connect it before creating events.`);
     }
 
     const selectedCalendarId = selectedCalendarIdForProvider(provider);
@@ -238,7 +239,7 @@ export async function getEventsForProviders(
       const message = error instanceof Error ? error.message : `Failed to load ${provider} events`;
       setProviderError(provider, message);
       if (options?.strict) {
-        throw new Error(`${calendarProviderLabels[provider]} sync failed: ${message}`);
+        throw new UserError(`${calendarProviderLabels[provider]} sync failed. Reconnect the provider and try again.`);
       }
     }
   }

@@ -278,7 +278,13 @@ export function SmartCalendarApp() {
     }
 
     if (oauthProvider && oauthStatus === "error") {
-      setError(`Failed to connect ${oauthProvider}: ${oauthMessage ?? "unknown error"}`);
+      const friendly: Record<string, string> = {
+        access_denied: "access was denied",
+        invalid_state: "the sign-in session expired or did not match this browser, please try again",
+        oauth_not_configured: "this server has no credentials configured for that provider",
+        oauth_exchange_failed: "the provider rejected the sign-in"
+      };
+      setError(`Failed to connect ${oauthProvider}: ${friendly[oauthMessage ?? ""] ?? "unknown error"}`);
     }
 
     if (oauthProvider) {
@@ -286,7 +292,6 @@ export function SmartCalendarApp() {
     }
 
     void refreshProviderStatus();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -310,6 +315,7 @@ export function SmartCalendarApp() {
         setProviderCalendars((current) => ({ ...current, [provider]: [] }));
       }
     }
+    // Intentionally keyed on a stable connection signature to avoid refetch loops.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providerConnectionKey]);
 
@@ -483,6 +489,7 @@ export function SmartCalendarApp() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planId: pendingPlan.planId,
+          confirmed: true,
           providers: selectedProviders,
           conflictStrategy: strategy
         })
@@ -573,6 +580,8 @@ export function SmartCalendarApp() {
   }
 
   return (
+    <>
+    <a className="skip-link" href="#calendar-region">Skip to calendar</a>
     <main className="page">
       <aside className="left-panel">
         <h1>Producto</h1>
@@ -829,7 +838,7 @@ export function SmartCalendarApp() {
           </button>
         </header>
 
-        <div className="chat-log">
+        <div className="chat-log" role="log" aria-live="polite" aria-label="Conversation">
           {chatRows.length ? (
             chatRows.map((row) => (
               <article key={row.id} className={`chat-row ${row.role}`}>
@@ -896,7 +905,7 @@ export function SmartCalendarApp() {
           </section>
         ) : null}
 
-        {error ? <p className="error">{error}</p> : null}
+        <div role="alert" aria-live="assertive">{error ? <p className="error">{error}</p> : null}</div>
 
         <div className="composer">
           <textarea
@@ -910,13 +919,20 @@ export function SmartCalendarApp() {
           </button>
         </div>
 
-        <section className="calendar-card">
-          <h3>Unified Calendar View</h3>
+        <section className="calendar-card" id="calendar-region" aria-labelledby="calendar-heading" tabIndex={-1}>
+          <h3 id="calendar-heading">Unified Calendar View</h3>
+          <p className="muted small">
+            Keyboard: Tab to the toolbar buttons to change view or date. Events are focusable; press Enter on an event for details. A
+            text list of the same events follows the calendar.
+          </p>
           <div className="calendar-shell">
             <FullCalendar
               plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
               initialView="timeGridWeek"
               height="auto"
+              eventInteractive
+              navLinks
+              navLinkDayClick="timeGridDay"
               headerToolbar={{
                 left: "prev,next today",
                 center: "title",
@@ -932,8 +948,18 @@ export function SmartCalendarApp() {
               }))}
             />
           </div>
+          <h4 id="events-list-heading">Events (text list)</h4>
+          <ul aria-labelledby="events-list-heading" className="events-list">
+            {events.slice(0, 50).map((event) => (
+              <li key={`${event.provider}-${event.id}-${event.startISO}`}>
+                <time dateTime={event.startISO}>{new Date(event.startISO).toLocaleString()}</time> {event.title} ({event.provider})
+              </li>
+            ))}
+            {events.length === 0 ? <li>No events loaded.</li> : null}
+          </ul>
         </section>
       </section>
     </main>
+    </>
   );
 }

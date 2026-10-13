@@ -308,3 +308,44 @@ button:disabled {
     align-items: flex-start;
   }
 }
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -48px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 8px 12px;
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  z-index: 100;
+}
+
+.skip-link:focus {
+  top: 8px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.events-list {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  max-height: 240px;
+  overflow: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (max-width: 900px) {
+  main.page {
+    grid-template-columns: 1fr;
+  }
+}

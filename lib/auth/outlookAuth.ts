@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/security/http";
 import { getOutlookOAuthConfig, OUTLOOK_AUTH_SCOPE } from "@/lib/auth/providerConfig";
 import { getOAuthTokens, setOAuthTokens, type OAuthTokenSet } from "@/lib/auth/providerStore";
 
@@ -9,7 +10,7 @@ function parseExpiry(expiresInSeconds: number | undefined): number {
 }
 
 async function requestOutlookToken(params: URLSearchParams): Promise<OAuthTokenSet> {
-  const response = await fetch(OUTLOOK_TOKEN_ENDPOINT, {
+  const response = await fetchWithTimeout(OUTLOOK_TOKEN_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: params.toString()
@@ -41,7 +42,7 @@ async function requestOutlookToken(params: URLSearchParams): Promise<OAuthTokenS
 }
 
 async function fetchOutlookAccountLabel(accessToken: string): Promise<string | undefined> {
-  const response = await fetch("https://graph.microsoft.com/v1.0/me?$select=displayName,userPrincipalName", {
+  const response = await fetchWithTimeout("https://graph.microsoft.com/v1.0/me?$select=displayName,userPrincipalName", {
     headers: {
       Authorization: `Bearer ${accessToken}`
     }
@@ -59,7 +60,7 @@ async function fetchOutlookAccountLabel(accessToken: string): Promise<string | u
   return payload.userPrincipalName ?? payload.displayName;
 }
 
-export async function exchangeOutlookCode(code: string): Promise<OAuthTokenSet> {
+export async function exchangeOutlookCode(code: string, codeVerifier?: string): Promise<OAuthTokenSet> {
   const config = getOutlookOAuthConfig();
   const params = new URLSearchParams({
     code,
@@ -67,6 +68,7 @@ export async function exchangeOutlookCode(code: string): Promise<OAuthTokenSet> 
     client_secret: config.clientSecret,
     redirect_uri: config.redirectUri,
     grant_type: "authorization_code",
+    ...(codeVerifier ? { code_verifier: codeVerifier } : {}),
     scope: OUTLOOK_AUTH_SCOPE
   });
 
@@ -95,9 +97,11 @@ async function refreshOutlookAccessToken(refreshToken: string): Promise<OAuthTok
   const refreshed = await requestOutlookToken(params);
   return {
     ...refreshed,
-    refreshToken
+    refreshToken: refreshed.refreshToken ?? refreshToken
   };
 }
+
+let inflight: Promise<string> | null = null;
 
 export async function getValidOutlookAccessToken(): Promise<string> {
   const tokens = getOAuthTokens("outlook");
@@ -113,12 +117,17 @@ export async function getValidOutlookAccessToken(): Promise<string> {
     throw new Error("Outlook token expired and no refresh token is available");
   }
 
-  const refreshed = await refreshOutlookAccessToken(tokens.refreshToken);
-  setOAuthTokens("outlook", {
-    ...tokens,
-    ...refreshed,
-    accountLabel: tokens.accountLabel
-  });
-
-  return refreshed.accessToken;
+  const refreshToken = tokens.refreshToken;
+  // De-duplicate concurrent refreshes (refresh tokens may rotate; parallel use can invalidate the grant).
+  inflight ??= (async () => {
+    try {
+      const refreshed = await refreshOutlookAccessToken(refreshToken);
+      const latest = getOAuthTokens("outlook") ?? tokens;
+      setOAuthTokens("outlook", { ...latest, ...refreshed, refreshToken: refreshed.refreshToken ?? refreshToken, accountLabel: latest.accountLabel });
+      return refreshed.accessToken;
+    } finally {
+      inflight = null;
+    }
+  })();
+  return inflight;
 }
