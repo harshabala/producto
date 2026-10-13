@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "smoke": "node scripts/smoke.mjs",
     "audit": "npm audit --audit-level=high",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run lint && npm run typecheck && npm test",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@fullcalendar/daygrid": "^6.1.15",
