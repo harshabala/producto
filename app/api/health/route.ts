@@ -8,7 +8,7 @@ export async function GET() {
   const report = validateEnv();
   const body = {
     status: report.ok ? "ok" : "degraded",
-    version: process.env.npm_package_version ?? "unknown",
+    version: process.env.APP_VERSION ?? "unknown",
     uptimeSeconds: Math.round(process.uptime()),
     config: { ok: report.ok, errorCount: report.errors.length, warningCount: report.warnings.length }
   };
