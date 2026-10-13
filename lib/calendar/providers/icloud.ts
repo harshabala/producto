@@ -92,7 +92,7 @@ function buildIcsRRule(recurrence: RecurrenceRule, startISO: string): string {
   return `RRULE:${parts.join(";")}`;
 }
 
-function buildIcsEvent(eventId: string, draft: EventDraft): string {
+export function buildIcsEvent(eventId: string, draft: EventDraft): string {
   const now = formatCaldavDate(new Date());
   const start = new Date(draft.startISO);
   const end = new Date(draft.endISO);
