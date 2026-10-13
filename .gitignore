@@ -28,3 +28,4 @@ __pycache__/
 data/app-state.json
 data/app-state.json.lock
 storage/logs/
+coverage/
