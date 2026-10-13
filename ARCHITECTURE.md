@@ -1,5 +1,7 @@
 # Architecture
 
+Request path: browser -> `middleware.ts` (access token, security headers) -> route handler (`guard()`: same-origin, JSON content type, rate limit; body size limit; zod validation) -> library code -> provider.
+
 ## End-to-End Flow
 
 1. User enters a natural-language request or uploads an image.
@@ -20,8 +22,10 @@
 
 - Google and Outlook use OAuth authorization code flow with refresh token renewal.
 - iCloud uses CalDAV credentials (Apple ID + app-specific password + calendar URL).
-- Auth state (tokens, iCloud credentials, selected calendars) is encrypted at rest via `AES-256-GCM`.
-- OAuth `state` nonce cache remains ephemeral in memory.
+- Auth state (tokens, iCloud credentials, selected calendars) is encrypted at rest via `AES-256-GCM` with a scrypt-derived key. The envelope carries a key id; `TOKEN_STORE_SECRET_PREVIOUS` enables rotation (read with old key, re-encrypted with the new one). An undecryptable or corrupt store raises an error and is never silently reset; the previous version is kept as `.bak`.
+- OAuth uses a single-use `state` (in memory, 10 minute TTL) bound to the initiating browser by an HttpOnly cookie, plus PKCE (S256). Only fixed error codes are reflected to the UI. Scopes: Google `calendar.events` and `calendar.calendarlist.readonly` (+ `openid email`); Microsoft `Calendars.ReadWrite`, `User.Read`, `offline_access`.
+- Access tokens refresh through a de-duplicated in-flight promise per provider.
+- Disconnect revokes Google tokens upstream (best effort) and always deletes local tokens.
 - Connection status is exposed via `/api/auth/status`.
 - Disconnect is handled via `/api/auth/disconnect`.
 
@@ -30,6 +34,13 @@
 - Calendar lists are fetched per connected provider via `/api/calendars/list`.
 - User-selected destination calendar is persisted and reused for reads/writes.
 - Selection updates are handled via `/api/calendars/select`.
+
+## Safety invariants
+
+- Plan routes never call calendar providers. Creation only happens in `/api/chat/confirm` with `confirmed: true`; a plan is claimed atomically and deleted after success (no replay), released on conflict or failure.
+- All outbound requests carrying credentials go through `lib/security/netGuard.ts` (HTTPS, no credentials in URL, no private/loopback/link-local ranges, DNS results checked, iCloud host allowlist `*.icloud.com`). LLM base URLs follow the same rules; private hosts are allowed only when `LLM_ALLOW_PRIVATE_HOSTS=true` (default in development) or equal the server-configured `OLLAMA_BASE_URL`.
+- Model output and client-supplied context are untrusted: planner prompts delimit them, schemas bound size and count, text is stripped of control characters, implausible dates are dropped, ICS output neutralises CR/LF.
+- Logs go through `lib/log.ts` (JSON lines, redacts token/secret/title/description fields; errors log type only).
 
 ## Core Modules
 
@@ -42,6 +53,9 @@
 - `lib/calendar/providers/*.ts`: Google, Outlook, and iCloud provider integrations.
 - `lib/auth/secureStorage.ts`: Encrypted file-backed storage.
 - `lib/auth/providerStore.ts`: Token/credential/selection abstraction.
+- `lib/auth/oauthFlow.ts`: PKCE, state binding cookie, return-path sanitising.
+- `lib/security/*`: SSRF guard, rate limiter, request guards, shared schemas.
+- `lib/env.ts` + `instrumentation.ts`: startup configuration validation. `app/api/health`: liveness.
 
 ## Current Limitations
 
@@ -49,9 +63,9 @@
 - iCloud discovery coverage depends on CalDAV collection structure and may return only configured calendar in restrictive setups.
 - Recurrence conflict preview is bounded by expansion limits, while provider-native series may continue beyond that window.
 
-## Security + Reliability Next
+## Roadmap
 
-- Add authenticated users and per-user key management/KMS integration.
+- Add authenticated users and per-user key management/KMS integration (a Supabase or SQL backend with RLS would be introduced with this).
 - Add user-scoped persistent database backing (instead of one local encrypted file).
 - Add provider sync reconciliation jobs and webhook/delta processing.
 - Expand recurrence/timezone normalization and cross-provider parity handling.
