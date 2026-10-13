@@ -1,25 +1,30 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { setSelectedCalendar } from "@/lib/auth/providerStore";
+import { getICloudCredentials, setSelectedCalendar } from "@/lib/auth/providerStore";
+import { errorResponse, guard, parseBody } from "@/lib/security/http";
+import { assertSafeOutboundUrl, icloudUrlPolicy } from "@/lib/security/netGuard";
+import { MAX_JSON_BODY, providerEnum } from "@/lib/security/schemas";
 
 const requestSchema = z.object({
-  provider: z.enum(["google", "outlook", "icloud"]),
-  calendarId: z.string().min(1),
-  calendarName: z.string().optional()
+  provider: providerEnum,
+  calendarId: z.string().min(1).max(512),
+  calendarName: z.string().max(200).optional()
 });
 
 export async function POST(request: Request) {
   try {
-    const body = requestSchema.parse(await request.json());
+    guard(request, { name: "calendars-select", limit: 30 });
+    const body = await parseBody(request, requestSchema, MAX_JSON_BODY);
 
-    setSelectedCalendar(body.provider, {
-      calendarId: body.calendarId,
-      calendarName: body.calendarName
-    });
+    if (body.provider === "icloud") {
+      // The iCloud calendar id is used as a request URL: it must be an allowed iCloud host.
+      if (!getICloudCredentials()) throw new Error("iCloud Calendar is not connected");
+      await assertSafeOutboundUrl(body.calendarId, icloudUrlPolicy());
+    }
 
+    setSelectedCalendar(body.provider, { calendarId: body.calendarId, calendarName: body.calendarName });
     return NextResponse.json({ ok: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to select calendar";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return errorResponse(error, "Failed to select calendar");
   }
 }

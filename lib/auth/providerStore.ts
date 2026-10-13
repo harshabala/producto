@@ -3,10 +3,14 @@ import type { CalendarProvider, ProviderCalendarSelection, ProviderConnectionSta
 
 export type OAuthProvider = Extract<CalendarProvider, "google" | "outlook">;
 
-type OAuthState = {
+export type OAuthState = {
   provider: OAuthProvider;
   returnTo: string;
   createdAt: number;
+  /** PKCE code verifier (kept server-side only). */
+  codeVerifier?: string;
+  /** SHA-256 hex of the random cookie value that binds this flow to the initiating browser. */
+  bindingHash?: string;
 };
 
 export type OAuthTokenSet = {
@@ -34,6 +38,7 @@ const oauthStates = new Map<string, OAuthState>();
 const lastErrors = new Map<CalendarProvider, string>();
 
 const STATE_TTL_MS = 1000 * 60 * 10;
+const MAX_PENDING_STATES = 200;
 let persistedCache: PersistedAuthData | null = null;
 
 function defaultPersistedAuthData(): PersistedAuthData {
@@ -77,6 +82,10 @@ function pruneStates(): void {
 
 export function putOAuthState(stateId: string, state: OAuthState): void {
   pruneStates();
+  if (oauthStates.size >= MAX_PENDING_STATES) {
+    const oldest = oauthStates.keys().next().value;
+    if (oldest) oauthStates.delete(oldest);
+  }
   oauthStates.set(stateId, state);
 }
 

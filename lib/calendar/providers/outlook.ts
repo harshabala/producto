@@ -1,3 +1,4 @@
+import { fetchWithTimeout } from "@/lib/security/http";
 import { getValidOutlookAccessToken } from "@/lib/auth/outlookAuth";
 import type { CalendarEvent, EventDraft, ProviderCalendar, Weekday } from "@/lib/types";
 
@@ -138,7 +139,7 @@ export async function listOutlookCalendars(): Promise<ProviderCalendar[]> {
   url.searchParams.set("$select", "id,name,canEdit,isDefaultCalendar");
   url.searchParams.set("$top", "500");
 
-  const response = await fetch(url.toString(), {
+  const response = await fetchWithTimeout(url.toString(), {
     headers: {
       Authorization: `Bearer ${accessToken}`
     }
@@ -187,7 +188,7 @@ export async function listOutlookEvents(
   url.searchParams.set("$top", "1000");
   url.searchParams.set("$orderby", "start/dateTime");
 
-  const response = await fetch(url.toString(), {
+  const response = await fetchWithTimeout(url.toString(), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Prefer: 'outlook.timezone="UTC"'
@@ -239,7 +240,7 @@ export async function createOutlookEvents(drafts: EventDraft[], calendarId?: str
       body.recurrence = recurrence;
     }
 
-    const response = await fetch(outlookCreateEventEndpoint(calendarId), {
+    const response = await fetchWithTimeout(outlookCreateEventEndpoint(calendarId), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

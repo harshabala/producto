@@ -34,11 +34,12 @@ export function getOutlookOAuthConfig(): OAuthProviderConfig {
   };
 }
 
+/** Least privilege: event read/write plus read-only calendar list. No profile, no full calendar scope. */
 export const GOOGLE_AUTH_SCOPE = [
   "openid",
   "email",
-  "profile",
-  "https://www.googleapis.com/auth/calendar"
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 ].join(" ");
 
 export const OUTLOOK_AUTH_SCOPE = ["offline_access", "User.Read", "Calendars.ReadWrite"].join(" ");

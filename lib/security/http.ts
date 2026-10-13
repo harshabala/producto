@@ -13,6 +13,14 @@ export class HttpError extends Error {
   }
 }
 
+/** Error whose message is safe to show to the end user (no upstream payloads or secrets). */
+export class UserError extends HttpError {
+  constructor(message: string) {
+    super(400, message);
+    this.name = "UserError";
+  }
+}
+
 export const DEFAULT_FETCH_TIMEOUT_MS = 15_000;
 
 /** fetch with a hard timeout. Never follows redirects automatically to a different host. */
