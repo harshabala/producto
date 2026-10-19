@@ -7,6 +7,9 @@
   --accent: #0f766e;
   --border: #d1dbe8;
   --error: #b91c1c;
+  --on-accent: #ffffff;
+  --ok: #0f766e;
+  --warn: #b45309;
 }
 
 :root.dark {
@@ -18,6 +21,10 @@
   --accent: #2dd4bf;
   --border: #334155;
   --error: #fca5a5;
+  /* Dark text on the bright accent keeps 4.5:1 contrast. */
+  --on-accent: #042f2e;
+  --ok: #5eead4;
+  --warn: #fbbf24;
 }
 
 * {
@@ -94,13 +101,13 @@ main.page {
 }
 
 .status-chip.connected {
-  border-color: #0f766e;
-  color: #0f766e;
+  border-color: var(--ok);
+  color: var(--ok);
 }
 
 .status-chip.disconnected {
-  border-color: #b45309;
-  color: #b45309;
+  border-color: var(--warn);
+  color: var(--warn);
 }
 
 label {
@@ -137,7 +144,7 @@ button {
   border-radius: 10px;
   padding: 9px 12px;
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   cursor: pointer;
   font-weight: 600;
 }
@@ -250,6 +257,10 @@ button:disabled {
 
 .fc {
   color: var(--text);
+  /* FullCalendar paints sticky headers and today's column with its own light defaults. */
+  --fc-page-bg-color: var(--panel);
+  --fc-neutral-bg-color: var(--panel-muted);
+  --fc-today-bg-color: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .fc .fc-toolbar-title {
@@ -266,7 +277,7 @@ button:disabled {
 .fc .fc-button-primary:not(:disabled):active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .fc-theme-standard td,
