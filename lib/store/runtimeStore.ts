@@ -4,6 +4,8 @@ export type StoredPlan = {
   id: string;
   summary: string;
   drafts: EventDraft[];
+  /** IANA zone the plan was made in; recurrences and all-day dates are interpreted in it. */
+  timezone: string;
   createdAt: number;
   /** Set when a confirm request has claimed the plan; prevents replay/double-submit. */
   claimed: boolean;
@@ -27,10 +29,10 @@ function prunePlans(now = Date.now()): void {
   }
 }
 
-export function putPlan(summary: string, drafts: EventDraft[]): StoredPlan {
+export function putPlan(summary: string, drafts: EventDraft[], timezone = "UTC"): StoredPlan {
   prunePlans();
   const id = crypto.randomUUID();
-  const plan: StoredPlan = { id, summary, drafts, createdAt: Date.now(), claimed: false };
+  const plan: StoredPlan = { id, summary, drafts, timezone, createdAt: Date.now(), claimed: false };
   plans.set(id, plan);
   return plan;
 }

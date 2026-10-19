@@ -35,21 +35,21 @@ export async function POST(request: Request) {
 
     try {
       const vision = await runVision(prompt, body.imageBase64, body.llm);
-      const parsed = parseModelPlan(vision.text, providers);
+      const parsed = parseModelPlan(vision.text, providers, body.timezone);
       summary = parsed.summary;
       drafts = parsed.drafts;
       providerUsed = vision.providerUsed;
       fallbackUsed = vision.fallbackUsed;
     } catch (error) {
       log.warn("vision extraction failed; using fallback", { provider: body.llm.provider, ...errorInfo(error) });
-      const fallback = buildFallbackImagePlan(providers);
+      const fallback = buildFallbackImagePlan(providers, body.timezone);
       summary = fallback.summary;
       drafts = fallback.drafts;
       providerUsed = "ollama";
       fallbackUsed = true;
     }
 
-    const plan = putPlan(summary, drafts);
+    const plan = putPlan(summary, drafts, body.timezone);
     return NextResponse.json({ planId: plan.id, summary, drafts, provider: providerUsed, fallbackUsed });
   } catch (error) {
     return errorResponse(error, "Failed to ingest image");

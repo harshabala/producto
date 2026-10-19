@@ -1,15 +1,15 @@
+import { addDaysToDate, localDate, zonedToUtc } from "@/lib/time/zone";
 import type { CalendarProvider, EventDraft } from "@/lib/types";
 
-function tomorrowAt(hour: number): string {
-  const date = new Date();
-  date.setUTCDate(date.getUTCDate() + 1);
-  date.setUTCHours(hour, 0, 0, 0);
-  return date.toISOString();
-}
-
-export function buildFallbackImagePlan(providers: CalendarProvider[]): { summary: string; drafts: EventDraft[] } {
-  const startISO = tomorrowAt(11);
-  const endISO = tomorrowAt(12);
+/** One review draft at 11:00-12:00 tomorrow in the user's timezone, used when no model could read the image. */
+export function buildFallbackImagePlan(
+  providers: CalendarProvider[],
+  timeZone = "UTC",
+  now = new Date()
+): { summary: string; drafts: EventDraft[] } {
+  const tomorrow = addDaysToDate(localDate(now, timeZone), 1);
+  const startISO = zonedToUtc(tomorrow, "11:00:00", timeZone).toISOString();
+  const endISO = zonedToUtc(tomorrow, "12:00:00", timeZone).toISOString();
 
   return {
     summary: "Could not confidently extract structured event details from image, created one review draft.",

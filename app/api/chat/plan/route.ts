@@ -40,21 +40,21 @@ export async function POST(request: Request) {
 
     try {
       const llmResult = await runLLM(messages, body.llm);
-      const parsed = parseModelPlan(llmResult.text, providers);
+      const parsed = parseModelPlan(llmResult.text, providers, body.timezone);
       summary = parsed.summary;
       drafts = parsed.drafts;
       providerUsed = llmResult.providerUsed;
       fallbackUsed = llmResult.fallbackUsed;
     } catch (error) {
       log.warn("llm plan failed; using heuristic", { provider: body.llm.provider, ...errorInfo(error) });
-      const heuristic = buildHeuristicPlan(body.prompt, providers);
+      const heuristic = buildHeuristicPlan(body.prompt, providers, body.timezone);
       summary = `${heuristic.summary} (Used local heuristic parser.)`;
       drafts = heuristic.drafts;
       providerUsed = "ollama";
       fallbackUsed = true;
     }
 
-    const plan = putPlan(summary, drafts);
+    const plan = putPlan(summary, drafts, body.timezone);
     log.info("plan created", { planId: plan.id, drafts: drafts.length, provider: providerUsed, fallbackUsed });
 
     return NextResponse.json({ planId: plan.id, summary, drafts, provider: providerUsed, fallbackUsed });
