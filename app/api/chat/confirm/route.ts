@@ -32,11 +32,11 @@ export async function POST(request: Request) {
     }
     claimedId = plan.id;
 
-    const expandedDrafts = expandRecurringDrafts(plan.drafts, { maxOccurrencesPerDraft: 120 });
+    const expandedDrafts = expandRecurringDrafts(plan.drafts, { maxOccurrencesPerDraft: 120, timezone: plan.timezone });
     const providerScoped = toProviderScopedOccurrences(expandedDrafts, body.providers);
     const existingEvents = await getEventsForProviders(body.providers, { strict: true });
 
-    const conflicts = findDraftConflicts(providerScoped, existingEvents);
+    const conflicts = findDraftConflicts(providerScoped, existingEvents, plan.timezone);
     const conflictCount = conflicts.length;
 
     if (conflictCount > 0 && body.conflictStrategy === "abort") {
