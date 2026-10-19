@@ -1,3 +1,4 @@
+import { processSingleton } from "@/lib/store/processSingleton";
 import type { CalendarEvent, EventDraft } from "@/lib/types";
 
 export type StoredPlan = {
@@ -15,8 +16,8 @@ export const PLAN_TTL_MS = 30 * 60 * 1000;
 const MAX_PLANS = 200;
 const MAX_CACHED_EVENTS = 5000;
 
-const plans = new Map<string, StoredPlan>();
-const events: CalendarEvent[] = [];
+const plans = processSingleton("plans", () => new Map<string, StoredPlan>());
+const events = processSingleton("createdEvents", () => [] as CalendarEvent[]);
 
 function prunePlans(now = Date.now()): void {
   for (const [id, plan] of plans) {

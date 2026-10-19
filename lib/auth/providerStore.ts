@@ -1,4 +1,5 @@
 import { readEncryptedStore, writeEncryptedStore } from "@/lib/auth/secureStorage";
+import { processSingleton } from "@/lib/store/processSingleton";
 import type { CalendarProvider, ProviderCalendarSelection, ProviderConnectionStatus } from "@/lib/types";
 
 export type OAuthProvider = Extract<CalendarProvider, "google" | "outlook">;
@@ -34,12 +35,13 @@ type PersistedAuthData = {
   selectedCalendars: Partial<Record<CalendarProvider, ProviderCalendarSelection>>;
 };
 
-const oauthStates = new Map<string, OAuthState>();
-const lastErrors = new Map<CalendarProvider, string>();
+const oauthStates = processSingleton("oauthStates", () => new Map<string, OAuthState>());
+const lastErrors = processSingleton("providerErrors", () => new Map<CalendarProvider, string>());
 
 const STATE_TTL_MS = 1000 * 60 * 10;
 const MAX_PENDING_STATES = 200;
-let persistedCache: PersistedAuthData | null = null;
+/** Decrypted store cache, shared so a write from one route (e.g. the OAuth callback) is seen by all others. */
+const cache = processSingleton("authStoreCache", () => ({ data: null as PersistedAuthData | null }));
 
 function defaultPersistedAuthData(): PersistedAuthData {
   return {
@@ -50,24 +52,24 @@ function defaultPersistedAuthData(): PersistedAuthData {
 }
 
 function readPersistedData(): PersistedAuthData {
-  if (persistedCache) {
-    return persistedCache;
+  if (cache.data) {
+    return cache.data;
   }
 
   const fallback = defaultPersistedAuthData();
   const loaded = readEncryptedStore<PersistedAuthData>(fallback);
 
-  persistedCache = {
+  cache.data = {
     oauthTokens: loaded.oauthTokens ?? {},
     icloudCredentials: loaded.icloudCredentials ?? null,
     selectedCalendars: loaded.selectedCalendars ?? {}
   };
 
-  return persistedCache;
+  return cache.data;
 }
 
 function writePersistedData(next: PersistedAuthData): void {
-  persistedCache = next;
+  cache.data = next;
   writeEncryptedStore(next);
 }
 

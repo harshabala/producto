@@ -1,6 +1,8 @@
+import { processSingleton } from "@/lib/store/processSingleton";
+
 type Bucket = { count: number; resetAt: number };
 
-const buckets = new Map<string, Bucket>();
+const buckets = processSingleton("rateLimitBuckets", () => new Map<string, Bucket>());
 const MAX_BUCKETS = 10_000;
 
 export type RateLimitResult = { ok: boolean; remaining: number; retryAfterSeconds: number };

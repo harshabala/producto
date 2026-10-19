@@ -105,6 +105,15 @@ try {
   });
   check("confirm without explicit confirmation is refused", confirm.status === 400);
 
+  // The plan stored by /api/chat/plan must be visible to /api/chat/confirm (separate route bundles, one process).
+  const confirmed = await fetch(`${base}/api/chat/confirm`, {
+    method: "POST",
+    headers: { ...auth, "Content-Type": "application/json", Origin: base },
+    body: JSON.stringify({ planId: pb.planId, confirmed: true, providers: ["google"] })
+  });
+  const cb = await confirmed.json();
+  check("confirm finds the plan and refuses a disconnected provider", confirmed.status === 400 && /not connected/i.test(cb.error ?? ""), `${confirmed.status} ${JSON.stringify(cb)}`);
+
   const ssrf = await fetch(`${base}/api/auth/icloud/connect`, {
     method: "POST",
     headers: { ...auth, "Content-Type": "application/json", Origin: base },
