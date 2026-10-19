@@ -1,27 +1,10 @@
 import { getICloudCredentials, type ICloudCredentials } from "@/lib/auth/providerStore";
 import { fetchWithTimeout } from "@/lib/security/http";
 import { assertSafeOutboundUrl, icloudUrlPolicy } from "@/lib/security/netGuard";
-import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule, Weekday } from "@/lib/types";
-
-const WEEKDAY_TO_RRULE_DAY: Record<Weekday, string> = {
-  monday: "MO",
-  tuesday: "TU",
-  wednesday: "WE",
-  thursday: "TH",
-  friday: "FR",
-  saturday: "SA",
-  sunday: "SU"
-};
-
-const INDEX_TO_WEEKDAY: Record<number, Weekday> = {
-  0: "sunday",
-  1: "monday",
-  2: "tuesday",
-  3: "wednesday",
-  4: "thursday",
-  5: "friday",
-  6: "saturday"
-};
+import { createEach } from "@/lib/calendar/errors";
+import { buildRRule } from "@/lib/calendar/rrule";
+import { daysBetween, localDate, localWeekday, zonedToUtc } from "@/lib/time/zone";
+import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule } from "@/lib/types";
 
 /** Every CalDAV request (which carries Basic credentials) passes the SSRF/host allowlist first. */
 async function icloudFetch(url: string, init: RequestInit): Promise<Response> {
@@ -64,35 +47,42 @@ function escapeIcsText(value: string): string {
     .replace(/;/g, "\\;");
 }
 
-function weekdayFromStartISO(startISO: string): Weekday {
-  const date = new Date(startISO);
-  const weekday = INDEX_TO_WEEKDAY[date.getUTCDay()];
-  return weekday ?? "monday";
+/**
+ * DTSTART is written in UTC, so the series is expanded on UTC weekdays. byWeekday is local to the user's zone:
+ * shift it by however many days the start's UTC date differs from its local date. (A UTC DTSTART does not follow
+ * DST; see ARCHITECTURE.md.)
+ */
+function buildIcsRRule(draft: EventDraft & { recurrence: RecurrenceRule }, timeZone: string): string {
+  const start = new Date(draft.startISO);
+  const zone = draft.allDay ? "UTC" : timeZone;
+  const shift = daysBetween(localDate(start, zone), start.toISOString().slice(0, 10));
+  return `RRULE:${buildRRule(draft.recurrence, {
+    weekdayFallback: localWeekday(start, zone),
+    weekdayShift: shift,
+    untilAsDate: draft.allDay,
+    timeZone
+  })}`;
 }
 
-function buildIcsRRule(recurrence: RecurrenceRule, startISO: string): string {
-  const parts: string[] = [`FREQ=${recurrence.frequency.toUpperCase()}`];
-
-  if (recurrence.interval && recurrence.interval > 1) {
-    parts.push(`INTERVAL=${recurrence.interval}`);
+/** RFC 5545 line folding: at most 75 octets per line, continuation lines start with a space. */
+function foldLine(line: string): string {
+  if (Buffer.byteLength(line, "utf8") <= 75) return line;
+  const parts: string[] = [];
+  let current = "";
+  let limit = 75;
+  for (const char of line) {
+    if (Buffer.byteLength(current + char, "utf8") > limit) {
+      parts.push(current);
+      current = "";
+      limit = 74; // the leading space counts
+    }
+    current += char;
   }
-
-  if (recurrence.frequency === "weekly") {
-    const weekdays = recurrence.byWeekday?.length ? recurrence.byWeekday : [weekdayFromStartISO(startISO)];
-    const byDay = weekdays.map((weekday) => WEEKDAY_TO_RRULE_DAY[weekday]).join(",");
-    parts.push(`BYDAY=${byDay}`);
-  }
-
-  if (recurrence.count && recurrence.count > 0) {
-    parts.push(`COUNT=${recurrence.count}`);
-  } else if (recurrence.untilISO) {
-    parts.push(`UNTIL=${formatCaldavDate(new Date(recurrence.untilISO))}`);
-  }
-
-  return `RRULE:${parts.join(";")}`;
+  parts.push(current);
+  return parts.join("\r\n ");
 }
 
-export function buildIcsEvent(eventId: string, draft: EventDraft): string {
+export function buildIcsEvent(eventId: string, draft: EventDraft, timeZone = "UTC"): string {
   const now = formatCaldavDate(new Date());
   const start = new Date(draft.startISO);
   const end = new Date(draft.endISO);
@@ -119,7 +109,7 @@ export function buildIcsEvent(eventId: string, draft: EventDraft): string {
   ];
 
   if (draft.recurrence) {
-    lines.push(buildIcsRRule(draft.recurrence, draft.startISO));
+    lines.push(buildIcsRRule({ ...draft, recurrence: draft.recurrence }, timeZone));
   }
 
   if (draft.description) {
@@ -131,7 +121,7 @@ export function buildIcsEvent(eventId: string, draft: EventDraft): string {
   }
 
   lines.push("END:VEVENT", "END:VCALENDAR", "");
-  return lines.join("\r\n");
+  return lines.map(foldLine).join("\r\n");
 }
 
 function decodeXml(value: string): string {
@@ -151,7 +141,8 @@ function unescapeIcsText(value: string): string {
     .replace(/\\\\/g, "\\");
 }
 
-function parseIcsDate(rawValue: string, hasDateOnlyParam: boolean): { iso: string; allDay: boolean } {
+function parseIcsDate(rawValue: string, params: string[]): { iso: string; allDay: boolean } {
+  const hasDateOnlyParam = params.some((part) => part.toUpperCase() === "VALUE=DATE");
   if (hasDateOnlyParam || /^\d{8}$/.test(rawValue)) {
     const y = Number(rawValue.slice(0, 4));
     const m = Number(rawValue.slice(4, 6));
@@ -160,15 +151,23 @@ function parseIcsDate(rawValue: string, hasDateOnlyParam: boolean): { iso: strin
     return { iso: date.toISOString(), allDay: true };
   }
 
-  const normalized = rawValue.endsWith("Z") ? rawValue : `${rawValue}Z`;
-  const y = Number(normalized.slice(0, 4));
-  const m = Number(normalized.slice(4, 6));
-  const d = Number(normalized.slice(6, 8));
-  const hh = Number(normalized.slice(9, 11));
-  const mm = Number(normalized.slice(11, 13));
-  const ss = Number(normalized.slice(13, 15));
-  const date = new Date(Date.UTC(y, m - 1, d, hh, mm, ss));
-  return { iso: date.toISOString(), allDay: false };
+  const date = `${rawValue.slice(0, 4)}-${rawValue.slice(4, 6)}-${rawValue.slice(6, 8)}`;
+  const time = `${rawValue.slice(9, 11)}:${rawValue.slice(11, 13)}:${rawValue.slice(13, 15)}`;
+  const tzid = params.find((part) => part.toUpperCase().startsWith("TZID="))?.slice(5).replace(/^"|"$/g, "");
+  if (!rawValue.endsWith("Z") && tzid && isKnownTimeZone(tzid)) {
+    return { iso: zonedToUtc(date, time, tzid).toISOString(), allDay: false };
+  }
+  // UTC ("Z"), floating or an unknown TZID: read as UTC.
+  return { iso: new Date(`${date}T${time}Z`).toISOString(), allDay: false };
+}
+
+function isKnownTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function extractCalendarData(reportXml: string): string[] {
@@ -191,7 +190,8 @@ function parseIcsEvents(icsText: string): CalendarEvent[] {
   const events: CalendarEvent[] = [];
 
   let inEvent = false;
-  let id = crypto.randomUUID();
+  let uid = crypto.randomUUID();
+  let recurrenceId: string | undefined;
   let title = "Untitled";
   let description: string | undefined;
   let location: string | undefined;
@@ -200,7 +200,8 @@ function parseIcsEvents(icsText: string): CalendarEvent[] {
   let allDay = false;
 
   const reset = () => {
-    id = crypto.randomUUID();
+    uid = crypto.randomUUID();
+    recurrenceId = undefined;
     title = "Untitled";
     description = undefined;
     location = undefined;
@@ -219,7 +220,8 @@ function parseIcsEvents(icsText: string): CalendarEvent[] {
     if (line === "END:VEVENT") {
       if (inEvent) {
         events.push({
-          id,
+          // Expanded instances of one series share a UID; RECURRENCE-ID tells them apart.
+          id: recurrenceId ? `${uid}:${recurrenceId}` : uid,
           provider: "icloud",
           title,
           description,
@@ -249,7 +251,11 @@ function parseIcsEvents(icsText: string): CalendarEvent[] {
 
     switch (key) {
       case "UID": {
-        id = unescapeIcsText(rawValue).replace(/@.*$/, "") || id;
+        uid = unescapeIcsText(rawValue).replace(/@.*$/, "") || uid;
+        break;
+      }
+      case "RECURRENCE-ID": {
+        recurrenceId = rawValue;
         break;
       }
       case "SUMMARY": {
@@ -265,15 +271,13 @@ function parseIcsEvents(icsText: string): CalendarEvent[] {
         break;
       }
       case "DTSTART": {
-        const hasDateOnlyParam = params.some((part) => part.toUpperCase() === "VALUE=DATE");
-        const parsed = parseIcsDate(rawValue, hasDateOnlyParam);
+        const parsed = parseIcsDate(rawValue, params);
         startISO = parsed.iso;
         allDay = parsed.allDay;
         break;
       }
       case "DTEND": {
-        const hasDateOnlyParam = params.some((part) => part.toUpperCase() === "VALUE=DATE");
-        const parsed = parseIcsDate(rawValue, hasDateOnlyParam);
+        const parsed = parseIcsDate(rawValue, params);
         endISO = parsed.iso;
         allDay = allDay || parsed.allDay;
         break;
@@ -459,7 +463,10 @@ export async function listICloudEvents(
     '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">',
     "  <d:prop>",
     "    <d:getetag />",
-    "    <c:calendar-data />",
+    "    <c:calendar-data>",
+    // Server-side expansion returns each occurrence of recurring events (in UTC) inside the range.
+    `      <c:expand start="${start}" end="${end}"/>`,
+    "    </c:calendar-data>",
     "  </d:prop>",
     "  <c:filter>",
     '    <c:comp-filter name="VCALENDAR">',
@@ -491,7 +498,7 @@ export async function listICloudEvents(
   return blobs.flatMap((blob) => parseIcsEvents(blob));
 }
 
-export async function createICloudEvents(drafts: EventDraft[], calendarUrl?: string): Promise<CalendarEvent[]> {
+export async function createICloudEvents(drafts: EventDraft[], calendarUrl?: string, timeZone = "UTC"): Promise<CalendarEvent[]> {
   if (!drafts.length) {
     return [];
   }
@@ -500,12 +507,10 @@ export async function createICloudEvents(drafts: EventDraft[], calendarUrl?: str
   const baseUrl = ensureTrailingSlash(calendarUrl ?? credentials.calendarUrl);
   const authHeader = buildBasicAuthHeader(credentials.appleId, credentials.appPassword);
 
-  const created: CalendarEvent[] = [];
-
-  for (const draft of drafts) {
+  return createEach("icloud", drafts, async (draft) => {
     const id = crypto.randomUUID();
     const objectUrl = `${baseUrl}${id}.ics`;
-    const icsPayload = buildIcsEvent(id, draft);
+    const icsPayload = buildIcsEvent(id, draft, timeZone);
 
     const response = await icloudFetch(objectUrl, {
       method: "PUT",
@@ -520,7 +525,7 @@ export async function createICloudEvents(drafts: EventDraft[], calendarUrl?: str
       throw new Error(`iCloud create event failed with status ${response.status}`);
     }
 
-    created.push({
+    return {
       id,
       provider: "icloud",
       title: draft.title,
@@ -529,8 +534,6 @@ export async function createICloudEvents(drafts: EventDraft[], calendarUrl?: str
       startISO: draft.startISO,
       endISO: draft.endISO,
       allDay: draft.allDay
-    });
-  }
-
-  return created;
+    };
+  });
 }

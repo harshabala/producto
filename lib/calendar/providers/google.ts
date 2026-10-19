@@ -1,8 +1,13 @@
+import { createEach } from "@/lib/calendar/errors";
 import { fetchWithTimeout } from "@/lib/security/http";
 import { getValidGoogleAccessToken } from "@/lib/auth/googleAuth";
-import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule, Weekday } from "@/lib/types";
+import { buildRRule } from "@/lib/calendar/rrule";
+import { localWallClock, localWeekday, weekdayOfDate } from "@/lib/time/zone";
+import type { CalendarEvent, EventDraft, ProviderCalendar, RecurrenceRule } from "@/lib/types";
 
 const GOOGLE_API_ROOT = "https://www.googleapis.com/calendar/v3";
+/** Upper bound on pages fetched per listing (2500 events each). */
+const MAX_PAGES = 10;
 
 type GoogleEventPayload = {
   id?: string;
@@ -26,26 +31,6 @@ type GoogleCalendarListItem = {
   accessRole?: string;
 };
 
-const WEEKDAY_TO_RRULE_DAY: Record<Weekday, string> = {
-  monday: "MO",
-  tuesday: "TU",
-  wednesday: "WE",
-  thursday: "TH",
-  friday: "FR",
-  saturday: "SA",
-  sunday: "SU"
-};
-
-const INDEX_TO_WEEKDAY: Record<number, Weekday> = {
-  0: "sunday",
-  1: "monday",
-  2: "tuesday",
-  3: "wednesday",
-  4: "thursday",
-  5: "friday",
-  6: "saturday"
-};
-
 function toIsoFromGoogleDate(dateTime?: string, date?: string): string {
   if (dateTime) {
     return new Date(dateTime).toISOString();
@@ -60,42 +45,13 @@ function toDateOnly(isoDateTime: string): string {
   return isoDateTime.slice(0, 10);
 }
 
-function formatRRuleDate(date: Date): string {
-  const y = date.getUTCFullYear().toString().padStart(4, "0");
-  const m = (date.getUTCMonth() + 1).toString().padStart(2, "0");
-  const d = date.getUTCDate().toString().padStart(2, "0");
-  const hh = date.getUTCHours().toString().padStart(2, "0");
-  const mm = date.getUTCMinutes().toString().padStart(2, "0");
-  const ss = date.getUTCSeconds().toString().padStart(2, "0");
-  return `${y}${m}${d}T${hh}${mm}${ss}Z`;
-}
-
-function weekdayFromStartISO(startISO: string): Weekday {
-  const date = new Date(startISO);
-  const weekday = INDEX_TO_WEEKDAY[date.getUTCDay()];
-  return weekday ?? "monday";
-}
-
-function buildGoogleRRule(recurrence: RecurrenceRule, startISO: string): string {
-  const parts: string[] = [`FREQ=${recurrence.frequency.toUpperCase()}`];
-
-  if (recurrence.interval && recurrence.interval > 1) {
-    parts.push(`INTERVAL=${recurrence.interval}`);
-  }
-
-  if (recurrence.frequency === "weekly") {
-    const weekdays = recurrence.byWeekday?.length ? recurrence.byWeekday : [weekdayFromStartISO(startISO)];
-    const byDay = weekdays.map((weekday) => WEEKDAY_TO_RRULE_DAY[weekday]).join(",");
-    parts.push(`BYDAY=${byDay}`);
-  }
-
-  if (recurrence.count && recurrence.count > 0) {
-    parts.push(`COUNT=${recurrence.count}`);
-  } else if (recurrence.untilISO) {
-    parts.push(`UNTIL=${formatRRuleDate(new Date(recurrence.untilISO))}`);
-  }
-
-  return `RRULE:${parts.join(";")}`;
+/** RRULE for a series whose DTSTART is expressed in `timeZone`; byWeekday and dates are local to it. */
+function buildGoogleRRule(draft: EventDraft & { recurrence: RecurrenceRule }, timeZone: string): string {
+  return `RRULE:${buildRRule(draft.recurrence, {
+    weekdayFallback: draft.allDay ? weekdayOfDate(toDateOnly(draft.startISO)) : localWeekday(new Date(draft.startISO), timeZone),
+    untilAsDate: draft.allDay,
+    timeZone
+  })}`;
 }
 
 function mapGoogleEvent(item: GoogleEventPayload): CalendarEvent {
@@ -167,40 +123,49 @@ export async function listGoogleEvents(
   calendarId = "primary"
 ): Promise<CalendarEvent[]> {
   const accessToken = await getValidGoogleAccessToken();
+  const events: CalendarEvent[] = [];
+  let pageToken: string | undefined;
 
-  const url = new URL(googleEventsEndpoint(calendarId));
-  url.searchParams.set("singleEvents", "true");
-  url.searchParams.set("orderBy", "startTime");
-  url.searchParams.set("maxResults", "2500");
-  url.searchParams.set("timeMin", input.timeMinISO);
-  url.searchParams.set("timeMax", input.timeMaxISO);
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const url = new URL(googleEventsEndpoint(calendarId));
+    url.searchParams.set("singleEvents", "true");
+    url.searchParams.set("orderBy", "startTime");
+    url.searchParams.set("maxResults", "2500");
+    url.searchParams.set("timeMin", input.timeMinISO);
+    url.searchParams.set("timeMax", input.timeMaxISO);
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
 
-  const response = await fetchWithTimeout(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${accessToken}`
+    const response = await fetchWithTimeout(url.toString(), {
+      headers: {
+        Authorization: `Bearer ${accessToken}`
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`Google list events failed with status ${response.status}`);
     }
-  });
 
-  if (!response.ok) {
-    throw new Error(`Google list events failed with status ${response.status}`);
+    const payload = (await response.json()) as {
+      items?: GoogleEventPayload[];
+      nextPageToken?: string;
+    };
+
+    events.push(...(payload.items ?? []).map(mapGoogleEvent));
+    pageToken = payload.nextPageToken;
+    if (!pageToken) break;
   }
 
-  const payload = (await response.json()) as {
-    items?: GoogleEventPayload[];
-  };
-
-  return (payload.items ?? []).map(mapGoogleEvent);
+  return events;
 }
 
-export async function createGoogleEvents(drafts: EventDraft[], calendarId = "primary"): Promise<CalendarEvent[]> {
+export async function createGoogleEvents(drafts: EventDraft[], calendarId = "primary", timeZone = "UTC"): Promise<CalendarEvent[]> {
   if (!drafts.length) {
     return [];
   }
 
   const accessToken = await getValidGoogleAccessToken();
-  const created: CalendarEvent[] = [];
 
-  for (const draft of drafts) {
+  return createEach("google", drafts, async (draft) => {
     const body: Record<string, unknown> = {
       summary: draft.title,
       description: draft.description,
@@ -211,12 +176,13 @@ export async function createGoogleEvents(drafts: EventDraft[], calendarId = "pri
       body.start = { date: toDateOnly(draft.startISO) };
       body.end = { date: toDateOnly(draft.endISO) };
     } else {
-      body.start = { dateTime: draft.startISO };
-      body.end = { dateTime: draft.endISO };
+      // Google requires timeZone for recurring events; it also keeps the series on local time across DST.
+      body.start = { dateTime: localWallClock(new Date(draft.startISO), timeZone), timeZone };
+      body.end = { dateTime: localWallClock(new Date(draft.endISO), timeZone), timeZone };
     }
 
     if (draft.recurrence) {
-      body.recurrence = [buildGoogleRRule(draft.recurrence, draft.startISO)];
+      body.recurrence = [buildGoogleRRule({ ...draft, recurrence: draft.recurrence }, timeZone)];
     }
 
     const response = await fetchWithTimeout(googleEventsEndpoint(calendarId), {
@@ -232,9 +198,6 @@ export async function createGoogleEvents(drafts: EventDraft[], calendarId = "pri
       throw new Error(`Google create event failed with status ${response.status}`);
     }
 
-    const payload = (await response.json()) as GoogleEventPayload;
-    created.push(mapGoogleEvent(payload));
-  }
-
-  return created;
+    return mapGoogleEvent((await response.json()) as GoogleEventPayload);
+  });
 }

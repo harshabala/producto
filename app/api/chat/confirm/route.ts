@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createEventsFromDrafts, getEventsForProviders } from "@/lib/calendar/connectors";
+import { calendarProviderLabels, createEventsFromDrafts, getEventsForProviders } from "@/lib/calendar/connectors";
 import { conflictKey, findDraftConflicts, occurrenceKey, toProviderScopedOccurrences } from "@/lib/scheduling/conflicts";
 import { expandRecurringDrafts } from "@/lib/scheduling/recurrence";
 import { log, errorInfo } from "@/lib/log";
@@ -79,10 +79,11 @@ export async function POST(request: Request) {
       });
     }
 
-    const events = await createEventsFromDrafts(draftsToCreate, body.providers);
+    const { events, failures } = await createEventsFromDrafts(draftsToCreate, body.providers, { timezone: plan.timezone });
+    // Something was created: the plan is consumed even if a provider failed, so a retry cannot duplicate events.
     deletePlan(plan.id);
     claimedId = null;
-    log.info("plan confirmed", { planId: plan.id, created: events.length, providers: body.providers });
+    log.info("plan confirmed", { planId: plan.id, created: events.length, failed: failures.length, providers: body.providers });
 
     const skipped = useExpandedDraftsForCreate ? providerScoped.length - draftsToCreate.length : 0;
     const conflictNote =
@@ -91,15 +92,23 @@ export async function POST(request: Request) {
       !useExpandedDraftsForCreate && plan.drafts.some((draft) => draft.recurrence)
         ? " Created provider-native recurring series where supported."
         : "";
+    const failureNote = failures.length
+      ? ` ${failures.map((failure) => calendarProviderLabels[failure.provider]).join(", ")} failed; events already created were kept. Ask again to schedule the rest there.`
+      : "";
+    const succeededProviders = body.providers.length - failures.length;
 
-    return NextResponse.json({
-      created: events.length,
-      summary: `Created ${events.length} event(s) across ${body.providers.length} provider(s).${conflictNote}${nativeSeriesNote}`,
-      events,
-      conflicts
-    });
+    return NextResponse.json(
+      {
+        created: events.length,
+        summary: `Created ${events.length} event(s) across ${succeededProviders} provider(s).${conflictNote}${nativeSeriesNote}${failureNote}`,
+        events,
+        conflicts,
+        failures
+      },
+      { status: failures.length ? 207 : 200 }
+    );
   } catch (error) {
-    // Partial creation may have happened: keep the plan consumed only if events were created; otherwise allow retry.
+    // Reaching here means nothing was created (partial results return above), so the plan can be retried.
     if (claimedId) releasePlan(claimedId);
     log.warn("confirm failed", errorInfo(error));
     return errorResponse(error, "Failed to create events. Check the provider connection and try again.");

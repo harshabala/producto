@@ -1,6 +1,8 @@
 import { fetchWithTimeout } from "@/lib/security/http";
 import { getValidOutlookAccessToken } from "@/lib/auth/outlookAuth";
-import type { CalendarEvent, EventDraft, ProviderCalendar, Weekday } from "@/lib/types";
+import { createEach } from "@/lib/calendar/errors";
+import { localDate, localWallClock, weekdayOfDate } from "@/lib/time/zone";
+import type { CalendarEvent, EventDraft, ProviderCalendar } from "@/lib/types";
 
 type GraphDateTime = {
   dateTime: string;
@@ -29,15 +31,9 @@ type GraphCalendarPayload = {
   isDefaultCalendar?: boolean;
 };
 
-const INDEX_TO_WEEKDAY: Record<number, Weekday> = {
-  0: "sunday",
-  1: "monday",
-  2: "tuesday",
-  3: "wednesday",
-  4: "thursday",
-  5: "friday",
-  6: "saturday"
-};
+const GRAPH_ORIGIN = "https://graph.microsoft.com";
+/** Upper bound on pages fetched per listing. */
+const MAX_PAGES = 10;
 
 function normalizeGraphDateTime(value: string): string {
   if (/[zZ]$/.test(value) || /[+-]\d\d:\d\d$/.test(value)) {
@@ -46,38 +42,35 @@ function normalizeGraphDateTime(value: string): string {
   return new Date(`${value}Z`).toISOString();
 }
 
-function toGraphDateTime(isoDateTime: string): string {
-  return new Date(isoDateTime).toISOString().replace("Z", "");
-}
-
 function toDateOnly(isoDateTime: string): string {
   return isoDateTime.slice(0, 10);
 }
 
-function weekdayFromStartISO(startISO: string): Weekday {
-  const date = new Date(startISO);
-  const weekday = INDEX_TO_WEEKDAY[date.getUTCDay()];
-  return weekday ?? "monday";
+/** Graph dateTimeTimeZone for a draft time: local wall clock in the user's zone, midnight for all-day drafts. */
+function toGraphTime(draft: EventDraft, isoDateTime: string, timeZone: string): GraphDateTime {
+  if (draft.allDay) {
+    return { dateTime: `${toDateOnly(isoDateTime)}T00:00:00`, timeZone };
+  }
+  return { dateTime: localWallClock(new Date(isoDateTime), timeZone), timeZone };
 }
 
-function recurrenceFromDraft(draft: EventDraft): Record<string, unknown> | undefined {
+function recurrenceFromDraft(draft: EventDraft, timeZone: string): Record<string, unknown> | undefined {
   const recurrence = draft.recurrence;
   if (!recurrence) {
     return undefined;
   }
 
   const interval = Math.max(1, recurrence.interval ?? 1);
-  const startDate = toDateOnly(draft.startISO);
+  // Pattern and range are evaluated in recurrenceTimeZone, so weekdays and dates are the user's local ones.
+  const zone = draft.allDay ? "UTC" : timeZone;
+  const startDate = localDate(new Date(draft.startISO), zone);
 
   const pattern: Record<string, unknown> =
     recurrence.frequency === "weekly"
       ? {
           type: "weekly",
           interval,
-          daysOfWeek:
-            recurrence.byWeekday?.length
-              ? recurrence.byWeekday
-              : [weekdayFromStartISO(draft.startISO)],
+          daysOfWeek: recurrence.byWeekday?.length ? recurrence.byWeekday : [weekdayOfDate(startDate)],
           firstDayOfWeek: "monday"
         }
       : {
@@ -88,7 +81,7 @@ function recurrenceFromDraft(draft: EventDraft): Record<string, unknown> | undef
   const range: Record<string, unknown> = {
     type: "noEnd",
     startDate,
-    recurrenceTimeZone: "UTC"
+    recurrenceTimeZone: timeZone
   };
 
   if (recurrence.count && recurrence.count > 0) {
@@ -96,7 +89,7 @@ function recurrenceFromDraft(draft: EventDraft): Record<string, unknown> | undef
     range.numberOfOccurrences = recurrence.count;
   } else if (recurrence.untilISO) {
     range.type = "endDate";
-    range.endDate = toDateOnly(recurrence.untilISO);
+    range.endDate = localDate(new Date(recurrence.untilISO), timeZone);
   }
 
   return {
@@ -120,22 +113,22 @@ function mapOutlookEvent(item: GraphEventPayload): CalendarEvent {
 
 function outlookCalendarViewEndpoint(calendarId?: string): string {
   if (!calendarId) {
-    return "https://graph.microsoft.com/v1.0/me/calendarView";
+    return `${GRAPH_ORIGIN}/v1.0/me/calendarView`;
   }
-  return `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView`;
+  return `${GRAPH_ORIGIN}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/calendarView`;
 }
 
 function outlookCreateEventEndpoint(calendarId?: string): string {
   if (!calendarId) {
-    return "https://graph.microsoft.com/v1.0/me/events";
+    return `${GRAPH_ORIGIN}/v1.0/me/events`;
   }
-  return `https://graph.microsoft.com/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events`;
+  return `${GRAPH_ORIGIN}/v1.0/me/calendars/${encodeURIComponent(calendarId)}/events`;
 }
 
 export async function listOutlookCalendars(): Promise<ProviderCalendar[]> {
   const accessToken = await getValidOutlookAccessToken();
 
-  const url = new URL("https://graph.microsoft.com/v1.0/me/calendars");
+  const url = new URL(`${GRAPH_ORIGIN}/v1.0/me/calendars`);
   url.searchParams.set("$select", "id,name,canEdit,isDefaultCalendar");
   url.searchParams.set("$top", "500");
 
@@ -182,60 +175,72 @@ export async function listOutlookEvents(
 ): Promise<CalendarEvent[]> {
   const accessToken = await getValidOutlookAccessToken();
 
-  const url = new URL(outlookCalendarViewEndpoint(calendarId));
-  url.searchParams.set("startDateTime", input.timeMinISO);
-  url.searchParams.set("endDateTime", input.timeMaxISO);
-  url.searchParams.set("$top", "1000");
-  url.searchParams.set("$orderby", "start/dateTime");
+  const first = new URL(outlookCalendarViewEndpoint(calendarId));
+  first.searchParams.set("startDateTime", input.timeMinISO);
+  first.searchParams.set("endDateTime", input.timeMaxISO);
+  first.searchParams.set("$top", "1000");
+  first.searchParams.set("$orderby", "start/dateTime");
 
-  const response = await fetchWithTimeout(url.toString(), {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      Prefer: 'outlook.timezone="UTC"'
+  const events: CalendarEvent[] = [];
+  let next: string | undefined = first.toString();
+
+  for (let page = 0; page < MAX_PAGES && next; page += 1) {
+    const response = await fetchWithTimeout(next, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Prefer: 'outlook.timezone="UTC"'
+      }
+    });
+
+    if (!response.ok) {
+      throw new Error(`Outlook list events failed with status ${response.status}`);
     }
-  });
 
-  if (!response.ok) {
-    throw new Error(`Outlook list events failed with status ${response.status}`);
+    const payload = (await response.json()) as {
+      value?: GraphEventPayload[];
+      "@odata.nextLink"?: string;
+    };
+
+    events.push(...(payload.value ?? []).map(mapOutlookEvent));
+    next = payload["@odata.nextLink"];
+    // The bearer token must only ever go to Graph itself.
+    if (next && !isGraphUrl(next)) next = undefined;
   }
 
-  const payload = (await response.json()) as {
-    value?: GraphEventPayload[];
-  };
-
-  return (payload.value ?? []).map(mapOutlookEvent);
+  return events;
 }
 
-export async function createOutlookEvents(drafts: EventDraft[], calendarId?: string): Promise<CalendarEvent[]> {
+function isGraphUrl(value: string): boolean {
+  try {
+    return new URL(value).origin === GRAPH_ORIGIN;
+  } catch {
+    return false;
+  }
+}
+
+export async function createOutlookEvents(drafts: EventDraft[], calendarId?: string, timeZone = "UTC"): Promise<CalendarEvent[]> {
   if (!drafts.length) {
     return [];
   }
 
   const accessToken = await getValidOutlookAccessToken();
-  const created: CalendarEvent[] = [];
 
-  for (const draft of drafts) {
+  return createEach("outlook", drafts, async (draft) => {
     const body: Record<string, unknown> = {
       subject: draft.title,
       body: {
         contentType: "Text",
         content: draft.description ?? ""
       },
-      start: {
-        dateTime: toGraphDateTime(draft.startISO),
-        timeZone: "UTC"
-      },
-      end: {
-        dateTime: toGraphDateTime(draft.endISO),
-        timeZone: "UTC"
-      },
+      start: toGraphTime(draft, draft.startISO, timeZone),
+      end: toGraphTime(draft, draft.endISO, timeZone),
       location: {
         displayName: draft.location ?? ""
       },
       isAllDay: Boolean(draft.allDay)
     };
 
-    const recurrence = recurrenceFromDraft(draft);
+    const recurrence = recurrenceFromDraft(draft, timeZone);
     if (recurrence) {
       body.recurrence = recurrence;
     }
@@ -254,9 +259,6 @@ export async function createOutlookEvents(drafts: EventDraft[], calendarId?: str
       throw new Error(`Outlook create event failed with status ${response.status}`);
     }
 
-    const payload = (await response.json()) as GraphEventPayload;
-    created.push(mapOutlookEvent(payload));
-  }
-
-  return created;
+    return mapOutlookEvent((await response.json()) as GraphEventPayload);
+  });
 }

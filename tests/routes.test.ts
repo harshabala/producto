@@ -108,6 +108,43 @@ describe("/api/chat/confirm", () => {
     expect(replay.status).toBe(404);
   });
 
+  it("on a partial failure keeps what was created, reports 207 and consumes the plan", async () => {
+    setOAuthTokens("google", { accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3_600_000 });
+    setOAuthTokens("outlook", { accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3_600_000 });
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      const isPost = init?.method === "POST";
+      if (String(url).includes("googleapis")) {
+        return isPost
+          ? new Response(JSON.stringify({ id: "g1", summary: "Run", start: { dateTime: draft.startISO }, end: { dateTime: draft.endISO } }), { status: 200 })
+          : new Response(JSON.stringify({ items: [] }), { status: 200 });
+      }
+      return isPost ? new Response("{}", { status: 503 }) : new Response(JSON.stringify({ value: [] }), { status: 200 });
+    });
+    const { POST } = await import("@/app/api/chat/confirm/route");
+    const plan = putPlan("s", [{ ...draft, providerTargets: ["google", "outlook"] }]);
+    const body = { planId: plan.id, confirmed: true, providers: ["google", "outlook"] };
+    const res = await POST(req("/api/chat/confirm", { body }));
+    expect(res.status).toBe(207);
+    const json = await res.json();
+    expect(json.created).toBe(1);
+    expect(json.failures).toEqual([{ provider: "outlook", created: 0 }]);
+    expect(json.summary).toMatch(/Outlook.*failed/);
+    expect((await POST(req("/api/chat/confirm", { body }))).status).toBe(404);
+  });
+
+  it("when nothing could be created the plan stays retryable", async () => {
+    setOAuthTokens("google", { accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3_600_000 });
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === "POST" ? new Response("{}", { status: 500 }) : new Response(JSON.stringify({ items: [] }), { status: 200 })
+    );
+    const { POST } = await import("@/app/api/chat/confirm/route");
+    const plan = putPlan("s", [draft]);
+    const res = await POST(req("/api/chat/confirm", { body: { planId: plan.id, confirmed: true, providers: ["google"] } }));
+    expect(res.status).toBe(502);
+    const { getPlan } = await import("@/lib/store/runtimeStore");
+    expect(getPlan(plan.id)?.claimed).toBe(false);
+  });
+
   it("reports conflicts with 409 and keeps the plan retryable", async () => {
     setOAuthTokens("google", { accessToken: "t", refreshToken: "r", expiresAt: Date.now() + 3_600_000 });
     fetchMock.mockImplementation(async () =>

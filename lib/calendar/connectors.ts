@@ -8,7 +8,8 @@ import {
 import { createGoogleEvents, listGoogleCalendars, listGoogleEvents } from "@/lib/calendar/providers/google";
 import { createICloudEvents, listICloudCalendars, listICloudEvents } from "@/lib/calendar/providers/icloud";
 import { createOutlookEvents, listOutlookCalendars, listOutlookEvents } from "@/lib/calendar/providers/outlook";
-import { UserError } from "@/lib/security/http";
+import { ProviderCreateError } from "@/lib/calendar/errors";
+import { HttpError, UserError } from "@/lib/security/http";
 import { PROVIDER_LABELS } from "@/lib/constants";
 import { appendEvents, listEvents } from "@/lib/store/runtimeStore";
 import type { CalendarEvent, CalendarProvider, EventDraft, ProviderCalendar } from "@/lib/types";
@@ -110,15 +111,16 @@ async function listProviderEvents(
 async function createProviderEvents(
   provider: CalendarProvider,
   drafts: EventDraft[],
-  selectedCalendarId?: string
+  selectedCalendarId: string | undefined,
+  timeZone: string
 ): Promise<CalendarEvent[]> {
   switch (provider) {
     case "google":
-      return createGoogleEvents(drafts, selectedCalendarId ?? "primary");
+      return createGoogleEvents(drafts, selectedCalendarId ?? "primary", timeZone);
     case "outlook":
-      return createOutlookEvents(drafts, selectedCalendarId);
+      return createOutlookEvents(drafts, selectedCalendarId, timeZone);
     case "icloud":
-      return createICloudEvents(drafts, selectedCalendarId);
+      return createICloudEvents(drafts, selectedCalendarId, timeZone);
     default:
       return [];
   }
@@ -166,43 +168,60 @@ export async function getCalendarsForProvider(provider: CalendarProvider): Promi
   };
 }
 
+export type CreateFailure = { provider: CalendarProvider; created: number };
+
+export type CreateResult = { events: CalendarEvent[]; failures: CreateFailure[] };
+
+/**
+ * Writes drafts to each selected provider. A provider that fails does not stop the others, and events
+ * already created are always returned with the list of failed providers, so the caller never retries
+ * (and duplicates) work that succeeded. Throws only when nothing at all was created.
+ */
 export async function createEventsFromDrafts(
   drafts: EventDraft[],
-  selectedProviders: CalendarProvider[]
-): Promise<CalendarEvent[]> {
-  const created: CalendarEvent[] = [];
+  selectedProviders: CalendarProvider[],
+  options?: { timezone?: string }
+): Promise<CreateResult> {
+  const timeZone = options?.timezone ?? "UTC";
+  const batches = selectedProviders
+    .map((provider) => ({
+      provider,
+      drafts: drafts
+        .filter((draft) => pickTargets(draft, selectedProviders).includes(provider))
+        .map((draft) => ({ ...draft, providerTargets: [provider] }))
+    }))
+    .filter((batch) => batch.drafts.length);
 
-  for (const provider of selectedProviders) {
-    const providerDrafts = drafts
-      .filter((draft) => pickTargets(draft, selectedProviders).includes(provider))
-      .map((draft) => ({
-        ...draft,
-        providerTargets: [provider]
-      }));
-
-    if (!providerDrafts.length) {
-      continue;
-    }
-
+  // Check every target first so a disconnected provider never leaves a half-created plan.
+  for (const { provider } of batches) {
     if (!isProviderConnected(provider)) {
       throw new UserError(`${calendarProviderLabels[provider]} is not connected. Connect it before creating events.`);
     }
+  }
 
-    const selectedCalendarId = selectedCalendarIdForProvider(provider);
+  const created: CalendarEvent[] = [];
+  const failures: CreateFailure[] = [];
 
+  for (const { provider, drafts: providerDrafts } of batches) {
     try {
-      const providerEvents = await createProviderEvents(provider, providerDrafts, selectedCalendarId);
+      const providerEvents = await createProviderEvents(provider, providerDrafts, selectedCalendarIdForProvider(provider), timeZone);
       clearProviderError(provider);
       created.push(...providerEvents);
     } catch (error) {
-      const message = error instanceof Error ? error.message : `Failed to create events in ${provider}`;
-      setProviderError(provider, message);
-      throw error;
+      const partial = error instanceof ProviderCreateError ? error.created : [];
+      created.push(...partial);
+      failures.push({ provider, created: partial.length });
+      setProviderError(provider, error instanceof Error ? error.message : `Failed to create events in ${provider}`);
     }
   }
 
+  if (failures.length && !created.length) {
+    const names = failures.map((failure) => calendarProviderLabels[failure.provider]).join(", ");
+    throw new HttpError(502, `Could not create events in ${names}. Nothing was created; check the connection and try again.`);
+  }
+
   appendEvents(created);
-  return dedupeEvents(created);
+  return { events: dedupeEvents(created), failures };
 }
 
 export async function getEventsForProviders(
