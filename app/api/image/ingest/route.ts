@@ -7,7 +7,7 @@ import { buildImageExtractionPrompt, parseModelPlan } from "@/lib/scheduling/pla
 import { errorResponse, guard, parseBody } from "@/lib/security/http";
 import { llmConfigSchema, MAX_IMAGE_BODY, providerEnum, timezoneSchema } from "@/lib/security/schemas";
 import { putPlan } from "@/lib/store/runtimeStore";
-import type { CalendarProvider, EventDraft } from "@/lib/types";
+import type { CalendarProvider, EventDraft, PlanResponse } from "@/lib/types";
 
 const requestSchema = z.object({
   imageBase64: z
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
 
     let summary: string;
     let drafts: EventDraft[];
-    let providerUsed = body.llm.provider;
+    let providerUsed: PlanResponse["provider"] = body.llm.provider;
     let fallbackUsed = false;
 
     try {
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
       const fallback = buildFallbackImagePlan(providers, body.timezone);
       summary = fallback.summary;
       drafts = fallback.drafts;
-      providerUsed = "ollama";
+      providerUsed = "heuristic";
       fallbackUsed = true;
     }
 

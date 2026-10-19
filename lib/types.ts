@@ -88,7 +88,8 @@ export type PlanResponse = {
   planId: string;
   summary: string;
   drafts: EventDraft[];
-  provider: LLMProviderKind;
+  /** "heuristic" when no model was reachable and the built-in offline parser produced the plan. */
+  provider: LLMProviderKind | "heuristic";
   fallbackUsed: boolean;
 };
 

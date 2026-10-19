@@ -6,7 +6,7 @@ import { buildHeuristicPlan, buildPlanningMessages, parseModelPlan } from "@/lib
 import { errorResponse, guard, parseBody } from "@/lib/security/http";
 import { contextEventSchema, llmConfigSchema, MAX_JSON_BODY, MAX_PROMPT_CHARS, providerEnum, timezoneSchema } from "@/lib/security/schemas";
 import { putPlan } from "@/lib/store/runtimeStore";
-import type { CalendarProvider, EventDraft } from "@/lib/types";
+import type { CalendarProvider, EventDraft, PlanResponse } from "@/lib/types";
 
 const requestSchema = z.object({
   prompt: z.string().min(1).max(MAX_PROMPT_CHARS),
@@ -35,7 +35,7 @@ export async function POST(request: Request) {
 
     let summary: string;
     let drafts: EventDraft[];
-    let providerUsed = body.llm.provider;
+    let providerUsed: PlanResponse["provider"] = body.llm.provider;
     let fallbackUsed = false;
 
     try {
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       const heuristic = buildHeuristicPlan(body.prompt, providers, body.timezone);
       summary = `${heuristic.summary} (Used local heuristic parser.)`;
       drafts = heuristic.drafts;
-      providerUsed = "ollama";
+      providerUsed = "heuristic";
       fallbackUsed = true;
     }
 

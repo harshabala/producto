@@ -77,6 +77,13 @@ describe("fallback plans use the user's local time", () => {
     expect(drafts[0].recurrence).toMatchObject({ frequency: "daily", count: 6 });
   });
 
+  it("heuristic plan titles requests that have no 'for X' phrase", () => {
+    const { drafts } = buildHeuristicPlan("gym every day for the next 3 days 7-8am", ["google"], "UTC", NOW);
+    expect(drafts[0].title).toBe("Gym");
+    expect(drafts[0].startISO.slice(11, 16)).toBe("07:00");
+    expect(drafts[0].recurrence).toMatchObject({ frequency: "daily", count: 3 });
+  });
+
   it("image fallback is 11:00 local tomorrow", () => {
     const { drafts } = buildFallbackImagePlan(["google"], "America/New_York", NOW);
     expect(drafts[0].startISO).toBe("2026-10-20T15:00:00.000Z");

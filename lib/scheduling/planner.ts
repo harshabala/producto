@@ -254,7 +254,20 @@ function extractActivity(prompt: string): string {
     .map((match) => match[1].trim())
     .filter((candidate) => !/^(?:the\s+)?(?:next|coming)\b/i.test(candidate))
     .pop();
-  return activity ?? "Focused block";
+  if (activity) return activity;
+  // Otherwise whatever is left once times, recurrence phrases and filler words are removed ("gym every day 7-8am").
+  const rest = prompt
+    .replace(/\b\d{1,2}(?::\d{2})?\s*(?:am|pm)?\s*(?:-|–|to)\s*\d{1,2}(?::\d{2})?\s*(?:am|pm)\b/gi, " ")
+    .replace(/\b(?:for\s+)?(?:the\s+)?next\s+\d+\s+days?\b/gi, " ")
+    .replace(/\bevery\s+(?:week)?day\b/gi, " ")
+    .replace(/\b(?:please|block|schedule|add|book|put|create|plan|me|a|an|tomorrow|today|at)\b/gi, " ")
+    .replace(/[^a-z0-9\s-]/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .slice(0, 6)
+    .join(" ");
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : "Focused block";
 }
 
 function to24Hour(hour: number, meridiem: string | undefined): number {

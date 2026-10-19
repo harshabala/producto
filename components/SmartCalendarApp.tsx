@@ -16,6 +16,7 @@ import type {
   RecurrenceRule
 } from "@/lib/types";
 import { PROVIDER_COLORS, PROVIDER_LABELS } from "@/lib/constants";
+import { contextEventsForPlan, describeDraftTime, toFullCalendarEvent, upcomingEvents } from "@/lib/ui/calendarView";
 
 const FullCalendar = dynamic(() => import("@fullcalendar/react"), { ssr: false });
 
@@ -55,6 +56,7 @@ type ConfirmPayload =
       created: number;
       events: CalendarEvent[];
       conflicts?: DraftConflict[];
+      failures?: Array<{ provider: CalendarProvider; created: number }>;
     }
   | {
       error: string;
@@ -103,6 +105,11 @@ function formatRecurrence(recurrence: RecurrenceRule | undefined): string | null
   }
 
   return null;
+}
+
+function describePlanSource(plan: PlanResponse): string {
+  if (plan.provider === "heuristic") return "No model was reachable, so the offline parser made this draft. Check it before confirming.";
+  return `Model: ${plan.provider}${plan.fallbackUsed ? " (Ollama fallback)" : ""}`;
 }
 
 function statusLabel(status: ProviderConnectionStatus): string {
@@ -321,14 +328,19 @@ export function SmartCalendarApp() {
 
   useEffect(() => {
     const query = new URLSearchParams({ providers: selectedProviders.join(",") }).toString();
+    let cancelled = false;
     fetch(`/api/calendar/events?${query}`)
-      .then((response) => response.json())
-      .then((payload: { events: CalendarEvent[] }) => {
-        setEvents(payload.events ?? []);
+      .then(async (response) => {
+        const payload = (await response.json()) as { events?: CalendarEvent[]; error?: string };
+        if (!response.ok) throw new Error(payload.error ?? "Failed to load calendar events.");
+        if (!cancelled) setEvents(payload.events ?? []);
       })
-      .catch(() => {
-        setError("Failed to load calendar events.");
+      .catch((loadError: unknown) => {
+        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "Failed to load calendar events.");
       });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedProviders, providerConnectionKey, providerCalendarKey]);
 
   const onProviderToggle = (provider: CalendarProvider) => {
@@ -343,6 +355,7 @@ export function SmartCalendarApp() {
   };
 
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const upcomingList = useMemo(() => upcomingEvents(events), [events]);
 
   function beginOAuth(provider: "google" | "outlook") {
     const returnTo = window.location.pathname;
@@ -447,7 +460,7 @@ export function SmartCalendarApp() {
           timezone,
           providers: selectedProviders,
           llm: llmConfig,
-          existingEvents: events
+          existingEvents: contextEventsForPlan(events)
         })
       });
 
@@ -462,9 +475,7 @@ export function SmartCalendarApp() {
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          content: `${payload.summary}\nProvider: ${payload.provider}${
-            payload.fallbackUsed ? " (Ollama fallback)" : ""
-          }`
+          content: `${payload.summary}\n${describePlanSource(payload)}`
         }
       ]);
     } catch (requestError) {
@@ -515,6 +526,9 @@ export function SmartCalendarApp() {
       }
 
       setEvents((current) => dedupeById([...current, ...payload.events]));
+      if (payload.failures?.length) {
+        setError(payload.summary);
+      }
       setChatRows((current) => [
         ...current,
         {
@@ -818,8 +832,11 @@ export function SmartCalendarApp() {
 
         <section className="panel-card">
           <h2>Image to Event</h2>
-          <input type="file" accept="image/*" onChange={onImageChange} disabled={busy} />
-          <p className="muted">Upload posters, invites, screenshots, or tickets.</p>
+          <label>
+            Image file
+            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={onImageChange} disabled={busy} aria-describedby="image-hint" />
+          </label>
+          <p id="image-hint" className="muted">Upload posters, invites, screenshots, or tickets. You review the events before anything is created.</p>
         </section>
       </aside>
 
@@ -855,13 +872,15 @@ export function SmartCalendarApp() {
           <section className="plan-card">
             <h3>Ready to Confirm</h3>
             <p>{pendingPlan.summary}</p>
+            <p className="muted small">
+              Times in {timezone}. Will be added to: {selectedProviders.map((provider) => PROVIDER_LABELS[provider]).join(", ")}.
+            </p>
             <ul>
               {pendingPlan.drafts.map((draft, index) => {
                 const recurrenceText = formatRecurrence(draft.recurrence);
                 return (
                   <li key={`${draft.title}-${index}`}>
-                    <strong>{draft.title}</strong> · {new Date(draft.startISO).toLocaleString()} -{" "}
-                    {new Date(draft.endISO).toLocaleString()}
+                    <strong>{draft.title}</strong> · {describeDraftTime(draft)}
                     {draft.location ? ` · ${draft.location}` : ""}
                     {recurrenceText ? ` · ${recurrenceText}` : ""}
                   </li>
@@ -886,10 +905,12 @@ export function SmartCalendarApp() {
             <ul>
               {conflicts.slice(0, 8).map((conflict, index) => (
                 <li key={`${conflict.provider}-${conflict.draftIndex}-${conflict.occurrenceIndex}-${index}`}>
-                  <strong>{conflict.draftTitle}</strong> ({conflict.provider}) overlaps with <strong>{conflict.conflictingTitle}</strong> ·{" "}
-                  {new Date(conflict.conflictingStartISO).toLocaleString()} - {new Date(conflict.conflictingEndISO).toLocaleString()}
+                  <strong>{conflict.draftTitle}</strong> ({PROVIDER_LABELS[conflict.provider]}) overlaps with{" "}
+                  <strong>{conflict.conflictingTitle}</strong> ·{" "}
+                  {describeDraftTime({ startISO: conflict.conflictingStartISO, endISO: conflict.conflictingEndISO })}
                 </li>
               ))}
+              {conflicts.length > 8 ? <li>…and {conflicts.length - 8} more.</li> : null}
             </ul>
             <div className="row-actions">
               <button type="button" onClick={() => confirmPlan("skip")} disabled={busy}>
@@ -909,11 +930,22 @@ export function SmartCalendarApp() {
 
         <div className="composer">
           <textarea
+            aria-label="What should be scheduled"
+            aria-describedby="composer-hint"
             value={input}
             onChange={(event) => setInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !busy) {
+                event.preventDefault();
+                void requestPlan();
+              }
+            }}
             placeholder="Tell your calendar what to schedule..."
             rows={3}
           />
+          <p id="composer-hint" className="muted small">
+            Press Ctrl+Enter (Cmd+Enter on Mac) to create the plan. Nothing is added until you confirm.
+          </p>
           <button onClick={requestPlan} type="button" disabled={busy || !input.trim()}>
             {busy ? "Working..." : "Create Plan"}
           </button>
@@ -938,24 +970,25 @@ export function SmartCalendarApp() {
                 center: "title",
                 right: "dayGridMonth,timeGridWeek,timeGridDay"
               }}
-              events={events.map((event) => ({
-                id: `${event.provider}-${event.id}`,
-                title: `${event.title} (${event.provider})`,
-                start: event.startISO,
-                end: event.endISO,
-                backgroundColor: PROVIDER_COLORS[event.provider],
-                borderColor: PROVIDER_COLORS[event.provider]
-              }))}
+              events={events.map((event) => {
+                const base = toFullCalendarEvent(event);
+                return {
+                  ...base,
+                  title: `${event.title} (${PROVIDER_LABELS[event.provider]})`,
+                  backgroundColor: PROVIDER_COLORS[event.provider],
+                  borderColor: PROVIDER_COLORS[event.provider]
+                };
+              })}
             />
           </div>
-          <h4 id="events-list-heading">Events (text list)</h4>
+          <h4 id="events-list-heading">Upcoming events (text list)</h4>
           <ul aria-labelledby="events-list-heading" className="events-list">
-            {events.slice(0, 50).map((event) => (
+            {upcomingList.map((event) => (
               <li key={`${event.provider}-${event.id}-${event.startISO}`}>
-                <time dateTime={event.startISO}>{new Date(event.startISO).toLocaleString()}</time> {event.title} ({event.provider})
+                <time dateTime={event.startISO}>{describeDraftTime(event)}</time> {event.title} ({PROVIDER_LABELS[event.provider]})
               </li>
             ))}
-            {events.length === 0 ? <li>No events loaded.</li> : null}
+            {upcomingList.length === 0 ? <li>No upcoming events loaded.</li> : null}
           </ul>
         </section>
       </section>
