@@ -20,6 +20,10 @@ AI-native calendar app with conversational scheduling, image ingestion, multi-pr
   - Outlook Graph recurrence pattern/range
   - iCloud ICS RRULE
 - Recurrence expansion fallback for conflict-aware skip behavior.
+- Timezone aware end to end: the planner is told the user's current local date, times without an offset are read in the user's timezone, recurrences follow local weekdays and wall-clock time across DST, and all-day events stay on their local date.
+- Complete conflict data: Google and Outlook listings are paginated, iCloud honours `TZID` and asks the server to expand recurring events.
+- Partial failures are safe: if one provider fails after another succeeded, the created events are kept and reported (HTTP 207) and the plan is closed, so a retry cannot duplicate them.
+- Works without a model: an offline parser drafts simple requests ("block 6:30-7:30 PM for badminton for the next 6 days") and says so.
 - Unified calendar rendering with provider-level colors.
 - Light and dark mode.
 
@@ -107,6 +111,9 @@ Deployment: [docs/DEPLOY.md](docs/DEPLOY.md). Operations: [docs/RUNBOOK.md](docs
 - Single tenant: one encrypted store shared by everyone who holds the access token. No per-user accounts, no Supabase or SQL database (so no migrations or row-level security exist to review).
 - Rate limits, OAuth state and pending plans are in memory: run a single instance or sticky sessions.
 - Outlook tokens cannot be revoked programmatically; disconnect removes them locally (see SECURITY.md).
+- Recurring iCloud series are written with a UTC start, so their local time shifts by an hour across a DST change (Google and Outlook series are written in the user's timezone and do not).
+- All-day and "free" events count as conflicts.
+- Provider behaviour has been verified against recorded API shapes with mocks only, not against live accounts; see `docs/plans/2026-10-19-path-to-10.md` for the manual checks still needed.
 
 ## License
 

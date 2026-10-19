@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Planner prompts now state the user's current local date and offset, so "tomorrow" and "next Monday" resolve correctly.
+- Times are interpreted in the user's timezone everywhere: offset-less model output, recurrence expansion (local weekdays, stable across DST), all-day dates, Google `timeZone` (required for recurring events), Outlook local wall clock and `recurrenceTimeZone`, iCloud `BYDAY`. Offline fallbacks schedule in local time.
+- iCloud events with `TZID` were read as UTC; recurring iCloud events were not expanded for conflict checks.
+- Google and Outlook event listings now follow pagination.
+- A provider failing after another succeeded no longer lets a retry duplicate events (207 with created events and failures).
+- Planning failed for anyone with more than 100 loaded events; the UI now sends at most 100 upcoming events with bounded fields.
+- Under `next dev`, confirm could not find plans and OAuth callbacks could not find their state (per-route module copies).
+- Dark mode contrast (buttons, status chips, calendar headers) now meets 4.5:1.
+- All-day events render as all-day in the calendar.
+
+### Added
+- JSON output mode for OpenAI, Gemini and Ollama; tolerant JSON extraction; real image MIME types.
+- Accessible names for the composer and image input, Ctrl/Cmd+Enter to submit, upcoming-events text list.
+- Offline parser understands time ranges ("6:30-7:30 PM") and plain activities ("gym every day").
+- Provider adapter, timezone, LLM adapter and additional route tests (78 to 140 tests).
+
 ## 0.3.0 (unreleased)
 
 ### Security

@@ -15,8 +15,16 @@ Request path: browser -> `middleware.ts` (access token, security headers) -> rou
    - `abort`: return conflicts only.
    - `skip`: create only non-conflicting occurrences (expanded single events).
    - `force`: submit drafts as-is.
-9. Connector writes to provider APIs using selected calendars.
+9. Connector writes to provider APIs using selected calendars. Providers are written one after another; if one fails after events were created elsewhere, the response is 207 with `events` and `failures` and the plan is consumed (no duplicate on retry). Only when nothing was created is the plan released for retry.
 10. For no-skip paths, provider-native recurrence is used where supported.
+
+## Time zones
+
+- The browser sends its IANA zone with every plan or image request; it is stored with the plan (`lib/store/runtimeStore.ts`).
+- `lib/time/zone.ts` (Intl only, no dependency) converts between instants and local wall-clock time. Planner prompts include the current local date and offset; model times without an offset are read in the user's zone.
+- Drafts store timed events as UTC instants and all-day events as `YYYY-MM-DDT00:00:00.000Z` local dates with an exclusive end. Conflict checks treat all-day items as the user's local day.
+- Recurrence expansion follows local weekdays and wall-clock time. Google gets local `dateTime` + `timeZone`; Outlook gets local wall clock + IANA zone and `recurrenceTimeZone`; iCloud gets a UTC `DTSTART` with `BYDAY` shifted to UTC weekdays (no `VTIMEZONE`, so iCloud series drift an hour across DST).
+- RRULE text for Google and iCloud comes from one builder, `lib/calendar/rrule.ts`.
 
 ## Auth + Provider Model
 
@@ -28,6 +36,10 @@ Request path: browser -> `middleware.ts` (access token, security headers) -> rou
 - Disconnect revokes Google tokens upstream (best effort) and always deletes local tokens.
 - Connection status is exposed via `/api/auth/status`.
 - Disconnect is handled via `/api/auth/disconnect`.
+
+## In-memory state
+
+Pending plans, OAuth state, rate-limit buckets, provider errors and the decrypted store cache live in process-wide singletons (`lib/store/processSingleton.ts`). `next dev` loads a module once per route bundle, so plain module-level maps would not be shared between, for example, the plan and confirm routes.
 
 ## Calendar Selection Layer
 
