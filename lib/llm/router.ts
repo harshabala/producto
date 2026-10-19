@@ -12,8 +12,9 @@ function buildFallbackConfig(config: LLMConfig): LLMConfig {
     provider: "ollama",
     enableOllamaFallback: false,
     ollamaBaseUrl: config.ollamaBaseUrl,
-    model: config.ollamaModel ?? config.model,
-    ollamaModel: config.ollamaModel
+    // Never send the cloud model name (e.g. gpt-4o-mini) to Ollama.
+    model: config.ollamaModel || "llama3.1:8b",
+    ollamaModel: config.ollamaModel || "llama3.1:8b"
   };
 }
 

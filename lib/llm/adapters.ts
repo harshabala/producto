@@ -26,6 +26,15 @@ function defaultOllamaBase(config: LLMConfig): string {
 }
 
 const LLM_TIMEOUT_MS = 60_000;
+const OPENAI_BASE = "https://api.openai.com/v1";
+
+/** Image type from the first bytes of the base64 payload (uploads may be JPEG, PNG, GIF or WebP). */
+export function detectImageMime(imageBase64: string): string {
+  if (imageBase64.startsWith("/9j/")) return "image/jpeg";
+  if (imageBase64.startsWith("R0lGOD")) return "image/gif";
+  if (imageBase64.startsWith("UklGR")) return "image/webp";
+  return "image/png";
+}
 
 function trimTrailingSlash(value: string): string {
   return value.replace(/\/+$/, "");
@@ -39,8 +48,10 @@ async function openAIChat(messages: ChatMessage[], config: LLMConfig): Promise<s
   if (!config.apiKey) {
     throw new Error("Missing API key for OpenAI provider");
   }
-  const base = trimTrailingSlash(config.baseUrl ?? "https://api.openai.com/v1");
+  const base = trimTrailingSlash(config.baseUrl || OPENAI_BASE);
   const endpoint = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
+  // JSON mode on OpenAI itself; compatible servers vary in what they accept, so they get the plain request.
+  const jsonMode = base === OPENAI_BASE ? { response_format: { type: "json_object" } } : {};
 
   await checkLlmEndpoint(endpoint);
   const response = await fetchWithTimeout(endpoint, {
@@ -50,9 +61,10 @@ async function openAIChat(messages: ChatMessage[], config: LLMConfig): Promise<s
       Authorization: `Bearer ${config.apiKey}`
     },
     body: JSON.stringify({
-      model: config.model ?? "gpt-4o-mini",
+      model: config.model || "gpt-4o-mini",
       messages,
-      temperature: 0.1
+      temperature: 0.1,
+      ...jsonMode
     })
   }, LLM_TIMEOUT_MS);
 
@@ -90,7 +102,7 @@ async function openAIVision(prompt: string, imageBase64: string, config: LLMConf
   if (!config.apiKey) {
     throw new Error("Missing API key for OpenAI vision request");
   }
-  const base = trimTrailingSlash(config.baseUrl ?? "https://api.openai.com/v1");
+  const base = trimTrailingSlash(config.baseUrl || OPENAI_BASE);
   const endpoint = base.endsWith("/chat/completions") ? base : `${base}/chat/completions`;
 
   await checkLlmEndpoint(endpoint);
@@ -101,7 +113,7 @@ async function openAIVision(prompt: string, imageBase64: string, config: LLMConf
       Authorization: `Bearer ${config.apiKey}`
     },
     body: JSON.stringify({
-      model: config.model ?? "gpt-4o-mini",
+      model: config.model || "gpt-4o-mini",
       temperature: 0,
       messages: [
         {
@@ -111,7 +123,7 @@ async function openAIVision(prompt: string, imageBase64: string, config: LLMConf
             {
               type: "image_url",
               image_url: {
-                url: `data:image/png;base64,${imageBase64}`
+                url: `data:${detectImageMime(imageBase64)};base64,${imageBase64}`
               }
             }
           ]
@@ -162,8 +174,12 @@ async function geminiChat(messages: ChatMessage[], config: LLMConfig): Promise<s
     throw new Error("Missing API key for Gemini provider");
   }
 
-  const model = encodeURIComponent(config.model ?? "gemini-2.0-flash");
+  const model = encodeURIComponent(config.model || "gemini-2.0-flash");
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const system = messages
+    .filter((message) => message.role === "system")
+    .map((message) => message.content)
+    .join("\n\n");
 
   await checkLlmEndpoint(endpoint);
   const response = await fetchWithTimeout(endpoint, {
@@ -173,10 +189,14 @@ async function geminiChat(messages: ChatMessage[], config: LLMConfig): Promise<s
       "x-goog-api-key": config.apiKey
     },
     body: JSON.stringify({
-      contents: messages.map((message) => ({
-        role: toGeminiRole(message.role),
-        parts: [{ text: message.content }]
-      }))
+      ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+      contents: messages
+        .filter((message) => message.role !== "system")
+        .map((message) => ({
+          role: toGeminiRole(message.role),
+          parts: [{ text: message.content }]
+        })),
+      generationConfig: { temperature: 0.1, responseMimeType: "application/json" }
     })
   }, LLM_TIMEOUT_MS);
 
@@ -193,7 +213,7 @@ async function geminiVision(prompt: string, imageBase64: string, config: LLMConf
     throw new Error("Missing API key for Gemini vision request");
   }
 
-  const model = encodeURIComponent(config.model ?? "gemini-2.0-flash");
+  const model = encodeURIComponent(config.model || "gemini-2.0-flash");
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 
   await checkLlmEndpoint(endpoint);
@@ -211,13 +231,14 @@ async function geminiVision(prompt: string, imageBase64: string, config: LLMConf
             { text: prompt },
             {
               inlineData: {
-                mimeType: "image/png",
+                mimeType: detectImageMime(imageBase64),
                 data: imageBase64
               }
             }
           ]
         }
-      ]
+      ],
+      generationConfig: { temperature: 0, responseMimeType: "application/json" }
     })
   }, LLM_TIMEOUT_MS);
 
@@ -239,8 +260,9 @@ async function ollamaChat(messages: ChatMessage[], config: LLMConfig): Promise<s
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      model: config.ollamaModel ?? config.model ?? "llama3.1:8b",
+      model: config.ollamaModel || config.model || "llama3.1:8b",
       stream: false,
+      format: "json",
       messages
     })
   }, LLM_TIMEOUT_MS);
@@ -271,8 +293,9 @@ async function ollamaVision(prompt: string, imageBase64: string, config: LLMConf
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      model: config.ollamaModel ?? config.model ?? "llava:latest",
+      model: config.ollamaModel || config.model || "llava:latest",
       stream: false,
+      format: "json",
       messages: [
         {
           role: "user",
