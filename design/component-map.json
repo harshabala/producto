@@ -1,0 +1,502 @@
+{
+  "product": "Producto",
+  "components": [
+    {
+      "name": "Button",
+      "id": "807353107:41",
+      "source": "app/globals.css:142-161,components/SmartCalendarApp.tsx:703,850,891,916,949",
+      "variants": [
+        {
+          "name": "Variant=Primary, State=Default",
+          "id": "807353107:29"
+        },
+        {
+          "name": "Variant=Primary, State=Focus",
+          "id": "807353107:31"
+        },
+        {
+          "name": "Variant=Primary, State=Disabled",
+          "id": "807353107:33"
+        },
+        {
+          "name": "Variant=Primary, State=Busy",
+          "id": "807353107:35"
+        },
+        {
+          "name": "Variant=Secondary, State=Default",
+          "id": "807353107:37"
+        },
+        {
+          "name": "Variant=Secondary, State=Disabled",
+          "id": "807353107:39"
+        }
+      ]
+    },
+    {
+      "name": "Text Input",
+      "id": "807353107:48",
+      "source": "app/globals.css:132-140,components/SmartCalendarApp.tsx:623,632,644,795,804,813",
+      "variants": [
+        {
+          "name": "State=Empty",
+          "id": "807353107:42"
+        },
+        {
+          "name": "State=Filled",
+          "id": "807353107:44"
+        },
+        {
+          "name": "State=Focus",
+          "id": "807353107:46"
+        }
+      ]
+    },
+    {
+      "name": "Textarea Composer",
+      "id": "807353107:55",
+      "source": "app/globals.css:132-140,222-225,components/SmartCalendarApp.tsx:932-945",
+      "variants": [
+        {
+          "name": "State=Empty",
+          "id": "807353107:49"
+        },
+        {
+          "name": "State=Filled",
+          "id": "807353107:51"
+        },
+        {
+          "name": "State=Focus",
+          "id": "807353107:53"
+        }
+      ]
+    },
+    {
+      "name": "Select Dropdown",
+      "id": "807353107:62",
+      "source": "app/globals.css:132-140,components/SmartCalendarApp.tsx:608,721,773",
+      "variants": [
+        {
+          "name": "State=Default",
+          "id": "807353107:56"
+        },
+        {
+          "name": "State=Focus",
+          "id": "807353107:58"
+        },
+        {
+          "name": "State=Disabled",
+          "id": "807353107:60"
+        }
+      ]
+    },
+    {
+      "name": "Checkbox",
+      "id": "807353107:67",
+      "source": "app/globals.css:119-123,components/SmartCalendarApp.tsx:673,689,751",
+      "variants": [
+        {
+          "name": "State=Checked",
+          "id": "807353107:63"
+        },
+        {
+          "name": "State=Unchecked",
+          "id": "807353107:65"
+        }
+      ]
+    },
+    {
+      "name": "File Input",
+      "id": "807353107:72",
+      "source": "components/SmartCalendarApp.tsx:833-840",
+      "variants": [
+        {
+          "name": "State=Default",
+          "id": "807353107:68"
+        },
+        {
+          "name": "State=Disabled",
+          "id": "807353107:70"
+        }
+      ]
+    },
+    {
+      "name": "Status Chip",
+      "id": "807353107:77",
+      "source": "app/globals.css:95-111,components/SmartCalendarApp.tsx:696,758",
+      "variants": [
+        {
+          "name": "State=Connected",
+          "id": "807353107:73"
+        },
+        {
+          "name": "State=Disconnected",
+          "id": "807353107:75"
+        }
+      ]
+    },
+    {
+      "name": "Panel Card",
+      "id": "807353107:84",
+      "source": "app/globals.css:65-77,components/SmartCalendarApp.tsx:604,682,833",
+      "variants": [
+        {
+          "name": "Section=Model",
+          "id": "807353107:78"
+        },
+        {
+          "name": "Section=Services",
+          "id": "807353107:80"
+        },
+        {
+          "name": "Section=Image",
+          "id": "807353107:82"
+        }
+      ]
+    },
+    {
+      "name": "Provider Card",
+      "id": "807353107:91",
+      "source": "app/globals.css:79-93,components/SmartCalendarApp.tsx:686,748",
+      "variants": [
+        {
+          "name": "State=Disconnected",
+          "id": "807353107:85"
+        },
+        {
+          "name": "State=Connected",
+          "id": "807353107:87"
+        },
+        {
+          "name": "State=Error",
+          "id": "807353107:89"
+        }
+      ]
+    },
+    {
+      "name": "Chat Row",
+      "id": "807353107:96",
+      "source": "app/globals.css:192-215,components/SmartCalendarApp.tsx:860-865",
+      "variants": [
+        {
+          "name": "Role=User",
+          "id": "807353107:92"
+        },
+        {
+          "name": "Role=Assistant",
+          "id": "807353107:94"
+        }
+      ]
+    },
+    {
+      "name": "Chat Log",
+      "id": "807353107:101",
+      "source": "app/globals.css:180-190,components/SmartCalendarApp.tsx:858-869",
+      "variants": [
+        {
+          "name": "State=Empty",
+          "id": "807353107:97"
+        },
+        {
+          "name": "State=Populated",
+          "id": "807353107:99"
+        }
+      ]
+    },
+    {
+      "name": "Plan Card",
+      "id": "807353107:104",
+      "source": "app/globals.css:227-245,components/SmartCalendarApp.tsx:872-898",
+      "variants": [
+        {
+          "name": "State=Ready",
+          "id": "807353107:102"
+        }
+      ]
+    },
+    {
+      "name": "Conflict Card",
+      "id": "807353107:107",
+      "source": "app/globals.css:298-300,components/SmartCalendarApp.tsx:902-926",
+      "variants": [
+        {
+          "name": "State=Detected",
+          "id": "807353107:105"
+        }
+      ]
+    },
+    {
+      "name": "Alert Banner",
+      "id": "807353107:110",
+      "source": "app/globals.css:302-305,components/SmartCalendarApp.tsx:929",
+      "variants": [
+        {
+          "name": "State=Error",
+          "id": "807353107:108"
+        }
+      ]
+    },
+    {
+      "name": "Calendar Card",
+      "id": "807353107:117",
+      "source": "app/globals.css:228,254-287,components/SmartCalendarApp.tsx:954-983",
+      "variants": [
+        {
+          "name": "View=Week",
+          "id": "807353107:111"
+        },
+        {
+          "name": "View=Month",
+          "id": "807353107:113"
+        },
+        {
+          "name": "View=Day",
+          "id": "807353107:115"
+        }
+      ]
+    },
+    {
+      "name": "Upcoming Events List",
+      "id": "807353107:122",
+      "source": "app/globals.css:344-349,components/SmartCalendarApp.tsx:984-992",
+      "variants": [
+        {
+          "name": "State=Populated",
+          "id": "807353107:118"
+        },
+        {
+          "name": "State=Empty",
+          "id": "807353107:120"
+        }
+      ]
+    }
+  ],
+  "screens": [
+    {
+      "name": "Screen / Main Workspace — Empty & Disconnected (Light)",
+      "id": "807353107:333",
+      "source": "components/SmartCalendarApp.tsx:596-997",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Main Workspace — Empty & Disconnected (Dark)",
+      "id": "807353107:350",
+      "source": "components/SmartCalendarApp.tsx:596-997",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Main Workspace — Connected & Populated (Light)",
+      "id": "807353107:367",
+      "source": "components/SmartCalendarApp.tsx:596-997",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Main Workspace — Connected & Populated (Dark)",
+      "id": "807353107:382",
+      "source": "components/SmartCalendarApp.tsx:596-997",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Model Integration — Ollama Local (Light)",
+      "id": "807353107:397",
+      "source": "components/SmartCalendarApp.tsx:604-680",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Model Integration — Ollama Local (Dark)",
+      "id": "807353107:408",
+      "source": "components/SmartCalendarApp.tsx:604-680",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Calendar Services — iCloud Connected (Light)",
+      "id": "807353107:419",
+      "source": "components/SmartCalendarApp.tsx:748-830",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Calendar Services — iCloud Connected (Dark)",
+      "id": "807353107:430",
+      "source": "components/SmartCalendarApp.tsx:748-830",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Calendar Services — Provider Error (Light)",
+      "id": "807353107:441",
+      "source": "components/SmartCalendarApp.tsx:744,829",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Calendar Services — Provider Error (Dark)",
+      "id": "807353107:450",
+      "source": "components/SmartCalendarApp.tsx:744,829",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Chat — Active Conversation (Light)",
+      "id": "807353107:459",
+      "source": "components/SmartCalendarApp.tsx:858-869",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Chat — Active Conversation (Dark)",
+      "id": "807353107:472",
+      "source": "components/SmartCalendarApp.tsx:858-869",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Plan Confirmation Card (Light)",
+      "id": "807353107:485",
+      "source": "components/SmartCalendarApp.tsx:871-899",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Plan Confirmation Card (Dark)",
+      "id": "807353107:496",
+      "source": "components/SmartCalendarApp.tsx:871-899",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Conflicts Detected Card (Light)",
+      "id": "807353107:507",
+      "source": "components/SmartCalendarApp.tsx:901-927",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Conflicts Detected Card (Dark)",
+      "id": "807353107:518",
+      "source": "components/SmartCalendarApp.tsx:901-927",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Global Alert Banner (Light)",
+      "id": "807353107:529",
+      "source": "components/SmartCalendarApp.tsx:929",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Global Alert Banner (Dark)",
+      "id": "807353107:538",
+      "source": "components/SmartCalendarApp.tsx:929",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Calendar — Month View (Light)",
+      "id": "807353107:547",
+      "source": "components/SmartCalendarApp.tsx:954-993",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Calendar — Month View (Dark)",
+      "id": "807353107:556",
+      "source": "components/SmartCalendarApp.tsx:954-993",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Calendar — Day View (Light)",
+      "id": "807353107:565",
+      "source": "components/SmartCalendarApp.tsx:954-993",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Calendar — Day View (Dark)",
+      "id": "807353107:574",
+      "source": "components/SmartCalendarApp.tsx:954-993",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Route Error Boundary (Light)",
+      "id": "807353107:583",
+      "source": "app/error.tsx:3-13",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Route Error Boundary (Dark)",
+      "id": "807353107:592",
+      "source": "app/error.tsx:3-13",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Global Error Boundary (Light)",
+      "id": "807353107:601",
+      "source": "app/global-error.tsx:3-17",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Global Error Boundary (Dark)",
+      "id": "807353107:610",
+      "source": "app/global-error.tsx:3-17",
+      "mode": "Dark"
+    },
+    {
+      "name": "Screen / Not Found (404) (Light)",
+      "id": "807353107:619",
+      "source": "app/not-found.tsx:3-10",
+      "mode": "Light"
+    },
+    {
+      "name": "Screen / Not Found (404) (Dark)",
+      "id": "807353107:628",
+      "source": "app/not-found.tsx:3-10",
+      "mode": "Dark"
+    }
+  ],
+  "flows": [
+    {
+      "name": "Flow 1: First-Run & Provider Connection",
+      "steps": [
+        "Main Workspace — Empty & Disconnected",
+        "Calendar Services — iCloud Connected",
+        "Main Workspace — Connected & Populated"
+      ]
+    },
+    {
+      "name": "Flow 2: Natural Language Scheduling (Happy Path)",
+      "steps": [
+        "Main Workspace — Connected & Populated",
+        "Chat — Active Conversation",
+        "Plan Confirmation Card",
+        "Main Workspace — Connected & Populated"
+      ]
+    },
+    {
+      "name": "Flow 3: Conflict Detection & Resolution",
+      "steps": [
+        "Plan Confirmation Card",
+        "Conflicts Detected Card",
+        "Main Workspace — Connected & Populated"
+      ]
+    },
+    {
+      "name": "Flow 4: Image-to-Event Ingestion",
+      "steps": [
+        "Main Workspace — Connected & Populated",
+        "Plan Confirmation Card",
+        "Main Workspace — Connected & Populated"
+      ]
+    },
+    {
+      "name": "Flow 5: Model Integration Switching (Ollama Local)",
+      "steps": [
+        "Main Workspace — Connected & Populated",
+        "Model Integration — Ollama Local"
+      ]
+    },
+    {
+      "name": "Flow 6: Calendar View Switching",
+      "steps": [
+        "Main Workspace — Connected & Populated",
+        "Calendar — Month View",
+        "Calendar — Day View"
+      ]
+    },
+    {
+      "name": "Flow 7: Error & Recovery",
+      "steps": [
+        "Main Workspace — Connected & Populated",
+        "Global Alert Banner",
+        "Route Error Boundary",
+        "Main Workspace — Connected & Populated"
+      ]
+    }
+  ]
+}

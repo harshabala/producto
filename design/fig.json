@@ -1,0 +1,19 @@
+{
+  "product": "Producto",
+  "slug": "producto",
+  "roles": {
+    "bg": "--bg",
+    "surface": "--panel",
+    "surfaceMuted": "--panel-muted",
+    "ink": "--text",
+    "muted": "--muted",
+    "accent": "--accent",
+    "onAccent": "--on-accent",
+    "border": "--border",
+    "danger": "--error",
+    "success": "--ok",
+    "warn": "--warn"
+  },
+  "screens": [],
+  "states": []
+}

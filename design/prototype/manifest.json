@@ -1,0 +1,331 @@
+{
+  "product": "Producto",
+  "slug": "producto",
+  "fig": "producto.fig",
+  "page": "Screens",
+  "start": "Screen / Main Workspace — Empty & Disconnected (Light)",
+  "generated": "2026-12-04T09:14:28+05:30",
+  "scale": 2,
+  "screens": [
+    {
+      "name": "Screen / Main Workspace — Empty & Disconnected (Light)",
+      "id": "807353107:333",
+      "file": "screens/screen-main-workspace-empty-disconnected-light.png",
+      "width": 420,
+      "height": 359
+    },
+    {
+      "name": "Screen / Calendar Services — iCloud Connected (Light)",
+      "id": "807353107:419",
+      "file": "screens/screen-calendar-services-icloud-connected-light.png",
+      "width": 340,
+      "height": 221
+    },
+    {
+      "name": "Screen / Main Workspace — Connected & Populated (Light)",
+      "id": "807353107:367",
+      "file": "screens/screen-main-workspace-connected-populated-light.png",
+      "width": 420,
+      "height": 313
+    },
+    {
+      "name": "Screen / Chat — Active Conversation (Light)",
+      "id": "807353107:459",
+      "file": "screens/screen-chat-active-conversation-light.png",
+      "width": 400,
+      "height": 267
+    },
+    {
+      "name": "Screen / Plan Confirmation Card (Light)",
+      "id": "807353107:485",
+      "file": "screens/screen-plan-confirmation-card-light.png",
+      "width": 400,
+      "height": 221
+    },
+    {
+      "name": "Screen / Conflicts Detected Card (Light)",
+      "id": "807353107:507",
+      "file": "screens/screen-conflicts-detected-card-light.png",
+      "width": 400,
+      "height": 221
+    },
+    {
+      "name": "Screen / Model Integration — Ollama Local (Light)",
+      "id": "807353107:397",
+      "file": "screens/screen-model-integration-ollama-local-light.png",
+      "width": 340,
+      "height": 221
+    },
+    {
+      "name": "Screen / Calendar — Month View (Light)",
+      "id": "807353107:547",
+      "file": "screens/screen-calendar-month-view-light.png",
+      "width": 400,
+      "height": 175
+    },
+    {
+      "name": "Screen / Calendar — Day View (Light)",
+      "id": "807353107:565",
+      "file": "screens/screen-calendar-day-view-light.png",
+      "width": 400,
+      "height": 175
+    },
+    {
+      "name": "Screen / Global Alert Banner (Light)",
+      "id": "807353107:529",
+      "file": "screens/screen-global-alert-banner-light.png",
+      "width": 400,
+      "height": 175
+    },
+    {
+      "name": "Screen / Route Error Boundary (Light)",
+      "id": "807353107:583",
+      "file": "screens/screen-route-error-boundary-light.png",
+      "width": 360,
+      "height": 175
+    }
+  ],
+  "links": [
+    {
+      "from": "Screen / Main Workspace — Empty & Disconnected (Light)",
+      "hotspot": "Provider Card · Main Workspace — Empty & Disconnected",
+      "to": "Screen / Calendar Services — iCloud Connected (Light)",
+      "label": "Connect OAuth / iCloud",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 125,
+        "w": 280,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Calendar Services — iCloud Connected (Light)",
+      "hotspot": "Select Dropdown · Calendar Services — iCloud Connected",
+      "to": "Screen / Main Workspace — Connected & Populated (Light)",
+      "label": "Select calendar",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 125,
+        "w": 240,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Main Workspace — Connected & Populated (Light)",
+      "hotspot": "Chat Log · Main Workspace — Connected & Populated",
+      "to": "Screen / Chat — Active Conversation (Light)",
+      "label": "Create Plan",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 171,
+        "w": 360,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Chat — Active Conversation (Light)",
+      "hotspot": "Button · Chat — Active Conversation",
+      "to": "Screen / Plan Confirmation Card (Light)",
+      "label": "Draft ready",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 217,
+        "w": 148,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Plan Confirmation Card (Light)",
+      "hotspot": "Button · Plan Confirmation Card",
+      "to": "Screen / Main Workspace — Connected & Populated (Light)",
+      "label": "Confirm & Create",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 125,
+        "w": 148,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Plan Confirmation Card (Light)",
+      "hotspot": "Plan Card · Plan Confirmation Card",
+      "to": "Screen / Conflicts Detected Card (Light)",
+      "label": "Overlap detected",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 79,
+        "w": 360,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Conflicts Detected Card (Light)",
+      "hotspot": "Button · Conflicts Detected Card",
+      "to": "Screen / Main Workspace — Connected & Populated (Light)",
+      "label": "Skip Conflicts / Force Create",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 125,
+        "w": 148,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Main Workspace — Connected & Populated (Light)",
+      "hotspot": "Panel Card · Main Workspace — Connected & Populated",
+      "to": "Screen / Plan Confirmation Card (Light)",
+      "label": "Upload image file",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 79,
+        "w": 280,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Main Workspace — Connected & Populated (Light)",
+      "hotspot": "Provider Card · Main Workspace — Connected & Populated",
+      "to": "Screen / Model Integration — Ollama Local (Light)",
+      "label": "Select Ollama (Local)",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 125,
+        "w": 280,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Main Workspace — Connected & Populated (Light)",
+      "hotspot": "Calendar Card · Main Workspace — Connected & Populated",
+      "to": "Screen / Calendar — Month View (Light)",
+      "label": "Switch to Month view",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 217,
+        "w": 360,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Calendar — Month View (Light)",
+      "hotspot": "Calendar Card · Calendar — Month View",
+      "to": "Screen / Calendar — Day View (Light)",
+      "label": "Switch to Day view",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 79,
+        "w": 360,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Main Workspace — Connected & Populated (Light)",
+      "hotspot": "Upcoming Events List · Main Workspace — Connected & Populated",
+      "to": "Screen / Global Alert Banner (Light)",
+      "label": "API / OAuth failure",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 263,
+        "w": 360,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Global Alert Banner (Light)",
+      "hotspot": "Alert Banner · Global Alert Banner",
+      "to": "Screen / Route Error Boundary (Light)",
+      "label": "Unexpected error",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 79,
+        "w": 360,
+        "h": 34
+      }
+    },
+    {
+      "from": "Screen / Route Error Boundary (Light)",
+      "hotspot": "Button · Route Error Boundary",
+      "to": "Screen / Main Workspace — Connected & Populated (Light)",
+      "label": "Try again",
+      "back": false,
+      "bounds": {
+        "x": 16,
+        "y": 125,
+        "w": 148,
+        "h": 34
+      }
+    }
+  ],
+  "flows": [
+    {
+      "name": "First-Run & Provider Connection",
+      "screens": [
+        "Screen / Main Workspace — Empty & Disconnected (Light)",
+        "Screen / Calendar Services — iCloud Connected (Light)",
+        "Screen / Main Workspace — Connected & Populated (Light)"
+      ]
+    },
+    {
+      "name": "Natural Language Scheduling (Happy Path)",
+      "screens": [
+        "Screen / Main Workspace — Connected & Populated (Light)",
+        "Screen / Chat — Active Conversation (Light)",
+        "Screen / Plan Confirmation Card (Light)",
+        "Screen / Main Workspace — Connected & Populated (Light)"
+      ]
+    },
+    {
+      "name": "Conflict Detection & Resolution",
+      "screens": [
+        "Screen / Plan Confirmation Card (Light)",
+        "Screen / Conflicts Detected Card (Light)",
+        "Screen / Main Workspace — Connected & Populated (Light)"
+      ]
+    },
+    {
+      "name": "Image-to-Event Ingestion",
+      "screens": [
+        "Screen / Main Workspace — Connected & Populated (Light)",
+        "Screen / Plan Confirmation Card (Light)",
+        "Screen / Main Workspace — Connected & Populated (Light)"
+      ]
+    },
+    {
+      "name": "Model Integration Switching (Ollama Local)",
+      "screens": [
+        "Screen / Main Workspace — Connected & Populated (Light)",
+        "Screen / Model Integration — Ollama Local (Light)"
+      ]
+    },
+    {
+      "name": "Calendar View Switching",
+      "screens": [
+        "Screen / Main Workspace — Connected & Populated (Light)",
+        "Screen / Calendar — Month View (Light)",
+        "Screen / Calendar — Day View (Light)"
+      ]
+    },
+    {
+      "name": "Error & Recovery",
+      "screens": [
+        "Screen / Main Workspace — Connected & Populated (Light)",
+        "Screen / Global Alert Banner (Light)",
+        "Screen / Route Error Boundary (Light)",
+        "Screen / Main Workspace — Connected & Populated (Light)"
+      ]
+    }
+  ]
+}

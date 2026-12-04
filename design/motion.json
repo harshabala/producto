@@ -1,0 +1,8 @@
+{
+  "$description": "Motion tokens, every @keyframes (with steps and source) and reduced-motion handling.",
+  "keyframes": {},
+  "motion_tokens": {},
+  "reduced_motion_sources": [
+    "app/globals.css:351"
+  ]
+}

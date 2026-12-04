@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Producto prototype</title>
+<style>
+:root {
+  --bg: #e9e9ec; --bar: #ffffff; --ink: #1c1c1f; --muted: #6b6b73; --line: #d9d9de;
+  --btn: #f3f3f5; --btn-hover: #e7e7eb; --accent: #2f6bff; --hot: rgba(47,107,255,.85); --hot-fill: rgba(47,107,255,.12);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #18181b; --bar: #232327; --ink: #ececef; --muted: #9a9aa3; --line: #34343a;
+          --btn: #2e2e33; --btn-hover: #3a3a40; --accent: #6b93ff; --hot: rgba(107,147,255,.9); --hot-fill: rgba(107,147,255,.16); }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+       display: flex; flex-direction: column; overflow: hidden; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--bar); border-bottom: 1px solid var(--line);
+         flex-wrap: wrap; min-height: 48px; }
+header h1 { font-size: 14px; font-weight: 600; margin: 0 6px 0 0; white-space: nowrap; }
+select, button.ctl { font: inherit; color: var(--ink); background: var(--btn); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px; cursor: pointer; }
+button.ctl:hover, select:hover { background: var(--btn-hover); }
+button.ctl:disabled { opacity: .45; cursor: default; }
+select:focus-visible, button.ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#step { color: var(--muted); min-width: 92px; font-variant-numeric: tabular-nums; }
+#screenName { color: var(--muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32ch; }
+.spacer { flex: 1; }
+.keys { color: var(--muted); font-size: 11px; }
+@media (max-width: 720px) { .keys { display: none; } }
+kbd { font: 11px ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; }
+main { flex: 1; min-height: 0; display: grid; place-items: center; padding: 16px; }
+#stage { position: relative; box-shadow: 0 6px 30px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.06); background: #fff; }
+#stage img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.hs { position: absolute; padding: 0; margin: 0; border: 0; background: transparent; cursor: pointer; border-radius: 3px;
+      outline: 2px solid transparent; outline-offset: 0; transition: outline-color .12s, background-color .12s; }
+.hs:hover, .hs:focus-visible, body.show-hs .hs, body.flash .hs { outline-color: var(--hot); background: var(--hot-fill); }
+body.flash .hs { transition: none; }
+.hs.next { animation: pulse 1.8s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(47,107,255,0); } 50% { box-shadow: 0 0 0 6px rgba(47,107,255,.35); outline-color: var(--hot); } }
+@media (prefers-reduced-motion: reduce) {
+  .hs { transition: none; }
+  .hs.next { animation: none; outline-color: var(--hot); outline-style: dashed; }
+}
+footer { padding: 4px 14px 8px; color: var(--muted); font-size: 11px; text-align: center; }
+#offpath { color: var(--muted); font-style: italic; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="product"></h1>
+  <label><span class="sr" hidden>Journey</span><select id="journey" aria-label="Journey"></select></label>
+  <span id="step" aria-live="polite"></span>
+  <button class="ctl" id="back" title="Back (←)">Back</button>
+  <button class="ctl" id="restart" title="Restart (R)">Restart</button>
+  <span class="keys"><kbd>←</kbd><kbd>→</kbd> step · <kbd>R</kbd> restart · <kbd>H</kbd> hotspots</span>
+  <span id="screenName"></span>
+</header>
+<main id="main"><div id="stage"><img id="shot" alt=""></div></main>
+<footer>Built from producto.fig on 2026-12-04 09:14</footer>
+<script id="data" type="application/json">{"product": "Producto", "slug": "producto", "fig": "producto.fig", "page": "Screens", "start": "Screen / Main Workspace — Empty & Disconnected (Light)", "generated": "2026-12-04T09:14:28+05:30", "scale": 2, "screens": [{"name": "Screen / Main Workspace — Empty & Disconnected (Light)", "id": "807353107:333", "file": "screens/screen-main-workspace-empty-disconnected-light.png", "width": 420, "height": 359}, {"name": "Screen / Calendar Services — iCloud Connected (Light)", "id": "807353107:419", "file": "screens/screen-calendar-services-icloud-connected-light.png", "width": 340, "height": 221}, {"name": "Screen / Main Workspace — Connected & Populated (Light)", "id": "807353107:367", "file": "screens/screen-main-workspace-connected-populated-light.png", "width": 420, "height": 313}, {"name": "Screen / Chat — Active Conversation (Light)", "id": "807353107:459", "file": "screens/screen-chat-active-conversation-light.png", "width": 400, "height": 267}, {"name": "Screen / Plan Confirmation Card (Light)", "id": "807353107:485", "file": "screens/screen-plan-confirmation-card-light.png", "width": 400, "height": 221}, {"name": "Screen / Conflicts Detected Card (Light)", "id": "807353107:507", "file": "screens/screen-conflicts-detected-card-light.png", "width": 400, "height": 221}, {"name": "Screen / Model Integration — Ollama Local (Light)", "id": "807353107:397", "file": "screens/screen-model-integration-ollama-local-light.png", "width": 340, "height": 221}, {"name": "Screen / Calendar — Month View (Light)", "id": "807353107:547", "file": "screens/screen-calendar-month-view-light.png", "width": 400, "height": 175}, {"name": "Screen / Calendar — Day View (Light)", "id": "807353107:565", "file": "screens/screen-calendar-day-view-light.png", "width": 400, "height": 175}, {"name": "Screen / Global Alert Banner (Light)", "id": "807353107:529", "file": "screens/screen-global-alert-banner-light.png", "width": 400, "height": 175}, {"name": "Screen / Route Error Boundary (Light)", "id": "807353107:583", "file": "screens/screen-route-error-boundary-light.png", "width": 360, "height": 175}], "links": [{"from": "Screen / Main Workspace — Empty & Disconnected (Light)", "hotspot": "Provider Card · Main Workspace — Empty & Disconnected", "to": "Screen / Calendar Services — iCloud Connected (Light)", "label": "Connect OAuth / iCloud", "back": false, "bounds": {"x": 16, "y": 125, "w": 280, "h": 34}}, {"from": "Screen / Calendar Services — iCloud Connected (Light)", "hotspot": "Select Dropdown · Calendar Services — iCloud Connected", "to": "Screen / Main Workspace — Connected & Populated (Light)", "label": "Select calendar", "back": false, "bounds": {"x": 16, "y": 125, "w": 240, "h": 34}}, {"from": "Screen / Main Workspace — Connected & Populated (Light)", "hotspot": "Chat Log · Main Workspace — Connected & Populated", "to": "Screen / Chat — Active Conversation (Light)", "label": "Create Plan", "back": false, "bounds": {"x": 16, "y": 171, "w": 360, "h": 34}}, {"from": "Screen / Chat — Active Conversation (Light)", "hotspot": "Button · Chat — Active Conversation", "to": "Screen / Plan Confirmation Card (Light)", "label": "Draft ready", "back": false, "bounds": {"x": 16, "y": 217, "w": 148, "h": 34}}, {"from": "Screen / Plan Confirmation Card (Light)", "hotspot": "Button · Plan Confirmation Card", "to": "Screen / Main Workspace — Connected & Populated (Light)", "label": "Confirm & Create", "back": false, "bounds": {"x": 16, "y": 125, "w": 148, "h": 34}}, {"from": "Screen / Plan Confirmation Card (Light)", "hotspot": "Plan Card · Plan Confirmation Card", "to": "Screen / Conflicts Detected Card (Light)", "label": "Overlap detected", "back": false, "bounds": {"x": 16, "y": 79, "w": 360, "h": 34}}, {"from": "Screen / Conflicts Detected Card (Light)", "hotspot": "Button · Conflicts Detected Card", "to": "Screen / Main Workspace — Connected & Populated (Light)", "label": "Skip Conflicts / Force Create", "back": false, "bounds": {"x": 16, "y": 125, "w": 148, "h": 34}}, {"from": "Screen / Main Workspace — Connected & Populated (Light)", "hotspot": "Panel Card · Main Workspace — Connected & Populated", "to": "Screen / Plan Confirmation Card (Light)", "label": "Upload image file", "back": false, "bounds": {"x": 16, "y": 79, "w": 280, "h": 34}}, {"from": "Screen / Main Workspace — Connected & Populated (Light)", "hotspot": "Provider Card · Main Workspace — Connected & Populated", "to": "Screen / Model Integration — Ollama Local (Light)", "label": "Select Ollama (Local)", "back": false, "bounds": {"x": 16, "y": 125, "w": 280, "h": 34}}, {"from": "Screen / Main Workspace — Connected & Populated (Light)", "hotspot": "Calendar Card · Main Workspace — Connected & Populated", "to": "Screen / Calendar — Month View (Light)", "label": "Switch to Month view", "back": false, "bounds": {"x": 16, "y": 217, "w": 360, "h": 34}}, {"from": "Screen / Calendar — Month View (Light)", "hotspot": "Calendar Card · Calendar — Month View", "to": "Screen / Calendar — Day View (Light)", "label": "Switch to Day view", "back": false, "bounds": {"x": 16, "y": 79, "w": 360, "h": 34}}, {"from": "Screen / Main Workspace — Connected & Populated (Light)", "hotspot": "Upcoming Events List · Main Workspace — Connected & Populated", "to": "Screen / Global Alert Banner (Light)", "label": "API / OAuth failure", "back": false, "bounds": {"x": 16, "y": 263, "w": 360, "h": 34}}, {"from": "Screen / Global Alert Banner (Light)", "hotspot": "Alert Banner · Global Alert Banner", "to": "Screen / Route Error Boundary (Light)", "label": "Unexpected error", "back": false, "bounds": {"x": 16, "y": 79, "w": 360, "h": 34}}, {"from": "Screen / Route Error Boundary (Light)", "hotspot": "Button · Route Error Boundary", "to": "Screen / Main Workspace — Connected & Populated (Light)", "label": "Try again", "back": false, "bounds": {"x": 16, "y": 125, "w": 148, "h": 34}}], "flows": [{"name": "First-Run & Provider Connection", "screens": ["Screen / Main Workspace — Empty & Disconnected (Light)", "Screen / Calendar Services — iCloud Connected (Light)", "Screen / Main Workspace — Connected & Populated (Light)"]}, {"name": "Natural Language Scheduling (Happy Path)", "screens": ["Screen / Main Workspace — Connected & Populated (Light)", "Screen / Chat — Active Conversation (Light)", "Screen / Plan Confirmation Card (Light)", "Screen / Main Workspace — Connected & Populated (Light)"]}, {"name": "Conflict Detection & Resolution", "screens": ["Screen / Plan Confirmation Card (Light)", "Screen / Conflicts Detected Card (Light)", "Screen / Main Workspace — Connected & Populated (Light)"]}, {"name": "Image-to-Event Ingestion", "screens": ["Screen / Main Workspace — Connected & Populated (Light)", "Screen / Plan Confirmation Card (Light)", "Screen / Main Workspace — Connected & Populated (Light)"]}, {"name": "Model Integration Switching (Ollama Local)", "screens": ["Screen / Main Workspace — Connected & Populated (Light)", "Screen / Model Integration — Ollama Local (Light)"]}, {"name": "Calendar View Switching", "screens": ["Screen / Main Workspace — Connected & Populated (Light)", "Screen / Calendar — Month View (Light)", "Screen / Calendar — Day View (Light)"]}, {"name": "Error & Recovery", "screens": ["Screen / Main Workspace — Connected & Populated (Light)", "Screen / Global Alert Banner (Light)", "Screen / Route Error Boundary (Light)", "Screen / Main Workspace — Connected & Populated (Light)"]}]}</script>
+<script>
+(() => {
+  const D = JSON.parse(document.getElementById("data").textContent);
+  const S = Object.fromEntries(D.screens.map(s => [s.name, s]));
+  const $ = id => document.getElementById(id);
+  const stage = $("stage"), shot = $("shot"), sel = $("journey"), main = $("main");
+  // Preload every screen so navigation is instant.
+  D.screens.forEach(s => { const i = new Image(); i.src = s.file; });
+
+  $("product").textContent = D.product;
+  document.title = D.product + " prototype";
+  const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
+  D.flows.forEach((f, i) => opt(String(i + 1), f.name));
+  opt("0", "Free explore");
+
+  // state: flow = 0 (free explore) or 1..n; step = index into the flow's screens, or -1 when off the journey.
+  let flow = 0, step = 0, cur = D.start, history = [];
+  const F = () => flow ? D.flows[flow - 1] : null;
+
+  function writeHash() {
+    const h = flow ? ("#flow=" + flow + (step >= 0 ? "&step=" + (step + 1) : "")) : "#flow=0";
+    if (location.hash !== h) window.history.replaceState(null, "", h);
+  }
+  function show(name, push) {
+    if (!S[name]) return;
+    if (push && cur && cur !== name) history.push({ cur, step });
+    cur = name;
+    render();
+  }
+  function render() {
+    const s = S[cur], f = F();
+    shot.src = s.file; shot.alt = s.name;
+    stage.dataset.w = s.width; stage.dataset.h = s.height;
+    fit();
+    stage.querySelectorAll(".hs").forEach(e => e.remove());
+    const nextName = f && step >= 0 ? f.screens[step + 1] : null;
+    D.links.forEach(l => {
+      if (l.from !== cur) return;
+      const b = document.createElement("button");
+      b.className = "hs" + (nextName && l.to === nextName ? " next" : "");
+      b.setAttribute("aria-label", l.label + " → " + l.to);
+      b.title = l.label;
+      Object.assign(b.style, { left: (l.bounds.x / s.width * 100) + "%", top: (l.bounds.y / s.height * 100) + "%",
+                               width: (l.bounds.w / s.width * 100) + "%", height: (l.bounds.h / s.height * 100) + "%" });
+      b.addEventListener("click", e => { e.stopPropagation(); follow(l); });
+      stage.appendChild(b);
+    });
+    const st = $("step");
+    if (f) st.innerHTML = step >= 0 ? ("Step " + (step + 1) + " of " + f.screens.length) : '<span id="offpath">Off journey</span>';
+    else st.textContent = "Free explore";
+    $("screenName").textContent = s.name;
+    $("back").disabled = history.length === 0;
+    sel.value = String(flow);
+    writeHash();
+  }
+  function follow(l) {
+    const f = F();
+    if (l.back && history.length && history[history.length - 1].cur === l.to) { goBack(); return; }
+    if (f) {
+      const after = f.screens.indexOf(l.to, Math.max(step, 0) + 1);
+      const idx = after >= 0 ? after : f.screens.indexOf(l.to);
+      history.push({ cur, step }); step = idx; cur = l.to; render();
+    } else show(l.to, true);
+  }
+  function goBack() {
+    const h = history.pop();
+    if (!h) return;
+    cur = h.cur; step = h.step; render();
+  }
+  function startFlow(n, k) {
+    flow = n >= 0 && n <= D.flows.length ? n : 0;
+    history = [];
+    const f = F();
+    if (f) { step = Math.min(Math.max(k || 0, 0), f.screens.length - 1); cur = f.screens[step]; }
+    else { step = 0; cur = D.start; }
+    render();
+  }
+  function stepBy(d) {
+    const f = F();
+    if (!f) { if (d < 0) goBack(); return; }
+    let k = step >= 0 ? step + d : (d > 0 ? 0 : -1);
+    if (step < 0 && d < 0) { goBack(); return; }
+    if (k < 0 || k >= f.screens.length) return;
+    history.push({ cur, step }); step = k; cur = f.screens[k]; render();
+  }
+  function fit() {
+    const w = +stage.dataset.w, h = +stage.dataset.h;
+    const r = main.getBoundingClientRect();
+    const k = Math.min((r.width - 32) / w, (r.height - 32) / h, D.scale || 2);
+    stage.style.width = Math.max(1, Math.floor(w * k)) + "px";
+    stage.style.height = Math.max(1, Math.floor(h * k)) + "px";
+  }
+  function fromHash() {
+    const m = /flow=(\d+)/.exec(location.hash), n = /step=(\d+)/.exec(location.hash);
+    if (m) startFlow(+m[1], n ? +n[1] - 1 : 0);
+    else startFlow(D.flows.length ? 1 : 0, 0);
+  }
+
+  let flashT;
+  stage.addEventListener("click", () => {
+    document.body.classList.add("flash");
+    clearTimeout(flashT); flashT = setTimeout(() => document.body.classList.remove("flash"), 450);
+  });
+  sel.addEventListener("change", () => { startFlow(+sel.value, 0); sel.blur(); });
+  $("back").addEventListener("click", goBack);
+  $("restart").addEventListener("click", () => startFlow(flow, 0));
+  window.addEventListener("resize", fit);
+  window.addEventListener("hashchange", () => {
+    const m = /flow=(\d+)/.exec(location.hash), n = /step=(\d+)/.exec(location.hash);
+    const want = m ? +m[1] : 0, ws = n ? +n[1] - 1 : 0;
+    if (want !== flow || (flow && ws !== step)) startFlow(want, ws);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target === sel) return;
+    if (e.key === "ArrowRight") { stepBy(1); e.preventDefault(); }
+    else if (e.key === "ArrowLeft") { stepBy(-1); e.preventDefault(); }
+    else if (e.key === "r" || e.key === "R") startFlow(flow, 0);
+    else if (e.key === "h" || e.key === "H") document.body.classList.toggle("show-hs");
+  });
+  fromHash();
+})();
+</script>
+</body>
+</html>
