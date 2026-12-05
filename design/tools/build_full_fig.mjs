@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 
-const repo = path.resolve('/Users/harshabalakrishnan/Developer/producto');
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const figPath = path.join(repo, 'design/producto.fig');
 const tokensJson = JSON.parse(fs.readFileSync(path.join(repo, 'design/tokens.json'), 'utf8'));
 const mapOutPath = path.join(repo, 'design/component-map.json');
