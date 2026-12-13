@@ -165,7 +165,6 @@ Next steps (from [docs/plans/2026-10-19-path-to-10.md](docs/plans/2026-10-19-pat
 - Manual end-to-end pass against real Google, Outlook and iCloud accounts.
 - Per-user accounts before any multi-user hosting.
 - Write iCloud series with a `VTIMEZONE` so they stay put across DST.
-- Upgrade to zod 4 (clears a high-severity advisory; see [SECURITY.md](SECURITY.md)).
 - Split `components/SmartCalendarApp.tsx` and add browser/UI tests; screen-reader review of the calendar grid.
 
 ## Credits
