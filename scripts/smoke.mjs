@@ -23,7 +23,7 @@ const env = {
   LOG_LEVEL: "error"
 };
 
-const server = spawn("npx", ["next", "start", "-p", String(port), "-H", "127.0.0.1"], { env, stdio: ["ignore", "pipe", "pipe"] });
+const server = spawn("npx", ["next", "start", "-p", String(port), "-H", "127.0.0.1"], { env, stdio: ["ignore", "pipe", "pipe"], detached: true });
 let output = "";
 server.stdout.on("data", (d) => (output += d));
 server.stderr.on("data", (d) => (output += d));
@@ -124,7 +124,13 @@ try {
   failures.push("smoke run");
   console.error(String(error));
 } finally {
-  server.kill("SIGTERM");
+  // npx spawns `next start` as a child; kill the whole process group so no
+  // orphaned server keeps the pipes (and this script) alive.
+  try {
+    process.kill(-server.pid, "SIGTERM");
+  } catch {
+    server.kill("SIGTERM");
+  }
 }
 
 if (failures.length) {
@@ -132,3 +138,4 @@ if (failures.length) {
   process.exit(1);
 }
 console.log("\nSmoke OK");
+process.exit(0);
