@@ -1,8 +1,21 @@
 # Producto
 
-AI-native calendar app with conversational scheduling, image ingestion, multi-provider calendar sync, conflict detection, recurrence support, encrypted credential storage, and calendar selection per provider.
+> Self-hosted AI calendar: schedule by talking (or by photo) across Google, Outlook and iCloud, with conflict checks and nothing written until you confirm.
 
-## What Works
+![Next.js 15](https://img.shields.io/badge/Next.js_15-black?logo=next.js)
+![Tests](https://img.shields.io/badge/tests-140_passing-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-gray)
+
+<!-- TODO: hero screenshot of the unified calendar grid with Google/Outlook/iCloud events (save under docs/screenshots/). -->
+<!-- TODO: 45 s demo GIF: natural-language request -> draft review -> confirm -> events appear. -->
+
+## What it does
+
+- Turns a sentence ("block 6:30-7:30 PM for badminton for the next 6 days") or an image of a poster/invite into proposed calendar events, using your own LLM (OpenAI, Gemini, OpenAI-compatible or local Ollama).
+- Checks the proposal against your connected Google, Outlook and iCloud calendars and lets you abort, skip conflicts or force.
+- Writes events only after an explicit confirmation, with credentials encrypted at rest on your own server.
+
+## Features
 
 - Natural language planning with model-generated drafts and explicit confirmation.
 - LLM provider routing: OpenAI, Gemini, OpenAI-compatible endpoint, and Ollama fallback.
@@ -27,13 +40,19 @@ AI-native calendar app with conversational scheduling, image ingestion, multi-pr
 - Unified calendar rendering with provider-level colors.
 - Light and dark mode.
 
-## Stack
+## Tech stack
 
-- Next.js (App Router) + TypeScript
-- FullCalendar (open-source calendar UI framework)
-- Zod request validation
+| Layer | Choice |
+|---|---|
+| App | Next.js 15 (App Router), React 19, TypeScript |
+| Calendar UI | FullCalendar (MIT packages: `daygrid`, `timegrid`, `interaction`, `react`) |
+| Validation | Zod |
+| Providers | Google Calendar API, Microsoft Graph, iCloud CalDAV (hand-written client) |
+| LLMs | OpenAI, Gemini, OpenAI-compatible endpoints, Ollama |
+| Storage | Encrypted file store (AES-256-GCM, scrypt key); no database |
+| Tests | Vitest (providers mocked), Node smoke script against a production build |
 
-## Local Run
+## Quick start
 
 1. Install dependencies:
 
@@ -56,6 +75,28 @@ npm run dev
 4. Open [http://localhost:3000](http://localhost:3000)
 
 Scripts: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:coverage`, `npm run build`, `npm start`, `npm run smoke` (end-to-end smoke against a production build, no provider credentials needed), `npm run audit`, `npm run check` (lint + typecheck + tests). Node 22 (`.nvmrc`; engines `>=20.9`).
+
+## Architecture
+
+```mermaid
+flowchart LR
+  B[Browser UI<br/>SmartCalendarApp] -->|HTTP Basic + JSON| M[middleware.ts<br/>access token, headers]
+  M --> P["/api/chat/plan<br/>/api/image/ingest"]
+  M --> C["/api/chat/confirm<br/>confirmed: true"]
+  M --> A["/api/auth/*<br/>OAuth + PKCE, iCloud"]
+  P --> L[LLM router<br/>OpenAI / Gemini / compatible / Ollama]
+  P -->|proposal only| S[(In-memory plan store)]
+  C --> S
+  C --> X[Recurrence expansion<br/>+ conflict detection]
+  X --> K[Calendar connectors]
+  A --> E[(Encrypted token store<br/>AES-256-GCM)]
+  K --> E
+  K -->|netGuard| G[Google Calendar]
+  K -->|netGuard| O[Microsoft Graph]
+  K -->|netGuard| I[iCloud CalDAV]
+```
+
+More detail in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Configuration
 
@@ -106,7 +147,11 @@ Deployment: [docs/DEPLOY.md](docs/DEPLOY.md). Operations: [docs/RUNBOOK.md](docs
 - `lib/scheduling/conflicts.ts` - overlap conflict detection.
 - `app/api/chat/confirm/route.ts` - recurrence + conflict strategy + creation orchestration.
 
-## Known limitations
+## Status and roadmap
+
+Version 0.3.0. A working single-tenant prototype: lint, typecheck, 140 unit tests, production build and an 11-check smoke test pass locally. Provider behaviour is verified with mocks only.
+
+Known limitations:
 
 - Single tenant: one encrypted store shared by everyone who holds the access token. No per-user accounts, no Supabase or SQL database (so no migrations or row-level security exist to review).
 - Rate limits, OAuth state and pending plans are in memory: run a single instance or sticky sessions.
@@ -115,6 +160,18 @@ Deployment: [docs/DEPLOY.md](docs/DEPLOY.md). Operations: [docs/RUNBOOK.md](docs
 - All-day and "free" events count as conflicts.
 - Provider behaviour has been verified against recorded API shapes with mocks only, not against live accounts; see `docs/plans/2026-10-19-path-to-10.md` for the manual checks still needed.
 
+Next steps (from [docs/plans/2026-10-19-path-to-10.md](docs/plans/2026-10-19-path-to-10.md)):
+
+- Manual end-to-end pass against real Google, Outlook and iCloud accounts.
+- Per-user accounts before any multi-user hosting.
+- Write iCloud series with a `VTIMEZONE` so they stay put across DST.
+- Upgrade to zod 4 (clears a high-severity advisory; see [SECURITY.md](SECURITY.md)).
+- Split `components/SmartCalendarApp.tsx` and add browser/UI tests; screen-reader review of the calendar grid.
+
+## Credits
+
+Built on [Next.js](https://nextjs.org), [FullCalendar](https://fullcalendar.io) (MIT standard packages) and [Zod](https://zod.dev), and talks to the Google Calendar API, Microsoft Graph and iCloud CalDAV.
+
 ## License
 
-No license file is included; all rights reserved by the owner unless stated otherwise.
+[MIT](LICENSE) © 2026 Harsha Balakrishnan
