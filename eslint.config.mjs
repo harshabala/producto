@@ -16,7 +16,7 @@ export default tseslint.config(
     }
   },
   {
-    files: ["scripts/**", "**/*.test.ts"],
+    files: ["scripts/**", "design/tools/**", "**/*.test.ts"],
     rules: { "no-console": "off" }
   }
 );
