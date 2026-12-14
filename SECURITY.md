@@ -37,6 +37,5 @@ Use **Security > Report a vulnerability** on GitHub (private advisory). Include 
 - Microsoft offers no revocation endpoint for this flow. Remove access at account.microsoft.com/privacy/app-access after disconnecting.
 - CSP allows `'unsafe-inline'` scripts/styles (Next.js inline bootstrap and FullCalendar styles); a nonce-based CSP is future work.
 - In-memory state (rate limits, pending OAuth states, plans) is lost on restart and is not shared across replicas.
-- `zod` 3.x has a high-severity advisory (GHSA-mrhx-c7xc-m3w5, memory exhaustion on oversized constrained collections). The fix requires zod 4, a breaking upgrade not yet done; request bodies are size-limited before validation (64 KiB JSON, 12 MiB image), which bounds the exposure. Until upgraded, `npm audit --audit-level=high` in CI reports it.
 - Provider integrations are tested with recorded API shapes and mocks, not against live Google, Outlook or iCloud accounts.
 - No Supabase or database exists in this repository, so there are no migrations or RLS policies to review.
