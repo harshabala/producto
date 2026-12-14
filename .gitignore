@@ -29,3 +29,16 @@ data/app-state.json
 data/app-state.json.lock
 storage/logs/
 coverage/
+
+# Editors / local agent tooling
+.idea/
+.vscode/
+.claude/
+.worktrees*/
+.aistudio/
+.brand-preview/
+
+# Keys and certificates
+*.pem
+*.key
+*.p12

@@ -4,6 +4,16 @@
 
 Report vulnerabilities privately to the repository owner (GitHub security advisory on this repository). Do not open public issues with exploit details.
 
+Use **Security > Report a vulnerability** on GitHub (private advisory). Include the affected route or module, steps to reproduce and the impact you expect. This is a personal project maintained on a best-effort basis; expect an acknowledgement within a week.
+
+## Threat model
+
+- **Self-hosted, single tenant.** One deployment serves one person or a small trusted group that shares one `APP_ACCESS_TOKEN`. There are no per-user accounts or tenant isolation.
+- **Trusted operator.** Whoever runs the server controls `TOKEN_STORE_SECRET` and the encrypted store; the store protects tokens at rest on disk, not against the operator.
+- **Untrusted model output and inputs.** LLM responses, uploaded images and request bodies are treated as untrusted; nothing is written to a calendar without an explicit `confirmed: true` request.
+- **Hostile network targets.** User-supplied URLs (LLM base URL, CalDAV URL) are assumed malicious and pass through the SSRF guard.
+- **Browser is trusted by its user.** The user's own LLM API key is stored in that browser's localStorage.
+
 ## Controls
 
 | Area | Control |
@@ -27,4 +37,5 @@ Report vulnerabilities privately to the repository owner (GitHub security adviso
 - Microsoft offers no revocation endpoint for this flow. Remove access at account.microsoft.com/privacy/app-access after disconnecting.
 - CSP allows `'unsafe-inline'` scripts/styles (Next.js inline bootstrap and FullCalendar styles); a nonce-based CSP is future work.
 - In-memory state (rate limits, pending OAuth states, plans) is lost on restart and is not shared across replicas.
+- Provider integrations are tested with recorded API shapes and mocks, not against live Google, Outlook or iCloud accounts.
 - No Supabase or database exists in this repository, so there are no migrations or RLS policies to review.
